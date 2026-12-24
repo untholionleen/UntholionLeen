@@ -1,0 +1,12 @@
+-- Private storage is owner-scoped by the first path segment (user UUID). Public image buckets are read-only to visitors.
+insert into storage.buckets(id,name,public,file_size_limit,allowed_mime_types) values
+('avatars','avatars',true,5242880,array['image/png','image/jpeg','image/webp','image/avif']),
+('banners','banners',true,10485760,array['image/png','image/jpeg','image/webp','image/avif']),
+('documents','documents',false,26214400,array['application/pdf','text/plain','application/vnd.openxmlformats-officedocument.wordprocessingml.document','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']),
+('resources','resources',false,52428800,array['application/pdf','text/plain','application/zip','application/vnd.openxmlformats-officedocument.wordprocessingml.document','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','image/png','image/jpeg','image/webp']),
+('certificates','certificates',false,15728640,array['application/pdf','image/png','image/jpeg','image/webp']) on conflict(id) do nothing;
+create policy "ulblog_public_images_read" on storage.objects for select to anon,authenticated using(bucket_id in('avatars','banners'));
+create policy "ulblog_owner_private_read" on storage.objects for select to authenticated using((bucket_id in('documents','resources','certificates') and (storage.foldername(name))[1]=(select auth.uid())::text) or ((select auth.jwt())->'app_metadata'->>'role')='admin');
+create policy "ulblog_owner_upload" on storage.objects for insert to authenticated with check(bucket_id in('avatars','banners','documents','resources','certificates') and (storage.foldername(name))[1]=(select auth.uid())::text);
+create policy "ulblog_owner_update" on storage.objects for update to authenticated using(bucket_id in('avatars','banners','documents','resources','certificates') and ((storage.foldername(name))[1]=(select auth.uid())::text or ((select auth.jwt())->'app_metadata'->>'role')='admin')) with check(bucket_id in('avatars','banners','documents','resources','certificates') and ((storage.foldername(name))[1]=(select auth.uid())::text or ((select auth.jwt())->'app_metadata'->>'role')='admin'));
+create policy "ulblog_owner_delete" on storage.objects for delete to authenticated using(bucket_id in('avatars','banners','documents','resources','certificates') and ((storage.foldername(name))[1]=(select auth.uid())::text or ((select auth.jwt())->'app_metadata'->>'role')='admin'));
