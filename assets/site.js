@@ -388,7 +388,9 @@ async function mediaAdminMarkup(){return '<form id="media-upload-form" class="so
 async function wireMediaManager(){
  const form=$('#media-upload-form');if(!form)return;const list=$('#media-admin-list');
  const refresh=async()=>{
-  const {data,error}=await db.from('media_assets').select('id,title,public_url,storage_path,mime_type,file_size,media_kind,is_public,share_code,created_at,deleted_at').is('deleted_at',null).order('created_at',{ascending:false}).limit(150);
+  let data,error;
+  try{({data,error}=await db.from('media_assets').select('id,title,public_url,storage_path,mime_type,file_size,media_kind,is_public,share_code,created_at,deleted_at').is('deleted_at',null).order('created_at',{ascending:false}).limit(150).abortSignal(AbortSignal.timeout(7000)));}
+  catch(loadError){list.textContent='媒体列表读取超时或网络不可用：'+(loadError.message||'请稍后重试');return;}
   if(error){list.textContent='媒体列表读取失败：'+error.message;return;}
   list.innerHTML=(data||[]).map(x=>'<div class="management-row"><div><b>'+escapeHTML(x.title)+'</b><small>'+escapeHTML(x.mime_type)+' · '+Math.ceil(x.file_size/1024)+' KB · '+(x.is_public?'可公开分享':'未公开')+'</small></div><div class="social-row-actions"><button type="button" data-media-share="'+escapeHTML(x.id)+'">复制分享链接</button><button type="button" data-media-copy="'+escapeHTML(x.id)+'">复制原文件链接</button><button type="button" data-media-delete="'+escapeHTML(x.id)+'">撤回 / 删除</button></div></div>').join('')||'<p class="muted">媒体库暂时为空。</p>';
   list.querySelectorAll('[data-media-copy]').forEach(btn=>btn.onclick=async()=>{const x=data.find(y=>y.id===btn.dataset.mediaCopy);if(x)await copyLink(x.public_url);});
