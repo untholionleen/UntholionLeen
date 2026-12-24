@@ -225,7 +225,7 @@ function readPageBlocks(){
 async function uploadPageMedia(file,folder='pages'){
  if(!file)throw new Error('请先选择文件');
  if(file.size>100*1024*1024)throw new Error('文件不能超过 100 MB');
- const allowed=['image/jpeg','image/png','image/webp','image/gif','video/mp4','video/webm','audio/mpeg','audio/mp4','audio/ogg','application/pdf','application/zip','application/x-zip-compressed','text/plain','text/csv'];
+ const allowed=['image/jpeg','image/png','image/webp','image/gif','video/mp4','video/webm','audio/mpeg','audio/mp4','audio/ogg','application/pdf','application/zip','application/x-zip-compressed','application/vnd.openxmlformats-officedocument.wordprocessingml.document','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','application/vnd.openxmlformats-officedocument.presentationml.presentation','application/msword','application/vnd.ms-excel','application/vnd.ms-powerpoint','text/plain','text/csv'];
  if(!allowed.includes(file.type))throw new Error('文件格式暂不支持');
  const ext=(file.name.split('.').pop()||'bin').toLowerCase().replace(/[^a-z0-9]/g,'')||'bin';
  const path=currentUser.id+'/'+folder+'/'+Date.now()+'-'+Math.random().toString(36).slice(2,8)+'.'+ext;
