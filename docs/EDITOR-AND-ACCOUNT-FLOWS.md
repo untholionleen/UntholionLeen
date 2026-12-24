@@ -17,3 +17,11 @@
 
 ## 实时更新
 - posts、site_pages、awards、important_dates 已加入 supabase_realtime publication；页面仍保留窗口聚焦和重新进入时的内容刷新作为备用。
+
+
+## 首次邀请回跳设置
+邀请邮件确认后会返回本站的 `?flow=invite` 页面并显示“设置账户密码”。如果 Supabase 提示 Redirect URL 不允许，请在 Supabase Dashboard → Authentication → URL Configuration → Redirect URLs 中加入：
+
+`https://untholionleen.github.io/UntholionLeen/**`
+
+该地址应覆盖本站的邀请和密码恢复回跳路径。不要把 Service Role Key 放进前端。
