@@ -16,11 +16,11 @@
 </head>
 <body>
   <div id="splash" aria-label="UL">
-    <div class="splash-mark">UL</div>
+    <img class="splash-mark" src="./assets/ul-mark.svg" alt="UL">
   </div>
   <div id="app" class="app-shell is-hidden">
     <aside class="left-rail">
-      <a class="brand" href="#home" aria-label="UL’s Blog 首页"><span class="brand-mark">UL</span></a>
+      <a class="brand" href="#home" aria-label="UL’s Blog 首页"><img class="brand-mark" src="./assets/ul-mark.svg" alt="UL"></a>
       <nav class="primary-nav" aria-label="主导航">
         <a href="#home" data-view="home" class="nav-link active"><span>首页</span></a>
         <a href="#thoughts" data-view="thoughts" class="nav-link"><span>思想</span></a>
@@ -117,11 +117,22 @@
     <form method="dialog" class="modal-head"><div><span class="eyebrow">SECURITY</span><h2>账户安全设置</h2></div><button class="close-button" aria-label="关闭">×</button></form>
     <div class="security-list">
       <form id="change-email-form" class="modal-form"><h3>更换邮箱</h3><label>新邮箱<input type="email" id="new-email" required></label><button class="outline-submit">发送邮箱变更验证</button></form>
-      <form id="reauth-form" class="modal-form"><h3>身份重新验证</h3><p class="form-note">进行敏感操作前，向当前邮箱发送一次性验证码。</p><button class="outline-submit">发送验证验证码</button></form>
+      <form id="reauth-form" class="modal-form"><h3>身份重新验证</h3><p class="form-note">进行敏感操作前，向当前邮箱发送一次性验证码。验证码仅用于当前敏感操作。</p><label id="reauth-code-label" class="hidden">邮件验证码<input id="reauth-code" inputmode="numeric" autocomplete="one-time-code" placeholder="输入邮件中的验证码"></label><button class="outline-submit" id="reauth-submit">发送 / 验证</button></form>
       <form id="change-password-form" class="modal-form"><h3>修改密码</h3><label>新密码<input type="password" id="new-password" minlength="8" required></label><label>重新输入<input type="password" id="new-password-confirm" minlength="8" required></label><button class="outline-submit">验证后更新密码</button></form>
       <button id="signout-button" class="danger-submit">退出登录</button>
     </div>
     <div class="modal-bottom" id="security-status" aria-live="polite"></div>
+  </dialog>
+
+  <dialog id="reset-complete-dialog" class="modal">
+    <form method="dialog" class="modal-head"><div><span class="eyebrow">PASSWORD RECOVERY</span><h2>设置新密码</h2></div><button class="close-button" aria-label="关闭">×</button></form>
+    <form id="reset-complete-form" class="modal-form">
+      <label>新密码<input id="recovery-password" type="password" minlength="8" autocomplete="new-password" required></label>
+      <label>确认新密码<input id="recovery-password-confirm" type="password" minlength="8" autocomplete="new-password" required></label>
+      <p class="form-note">请使用至少 8 位且不易猜测的密码。</p>
+      <button class="primary-submit" type="submit">更新密码</button>
+    </form>
+    <div class="modal-bottom" id="recovery-status" aria-live="polite"></div>
   </dialog>
 
   <dialog id="invite-dialog" class="modal">
