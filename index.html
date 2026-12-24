@@ -2,43 +2,46 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#000000"><meta name="description" content="UL’s Blog — a personal digital hub for thoughts, education, culture, knowledge and everyday life.">
-<meta property="og:title" content="UL’s Blog"><meta property="og:description" content="Make room for what matters.">
-<title>UL’s Blog — A Personal Digital Hub</title><link rel="stylesheet" href="./assets/site.css">
+<meta name="theme-color" content="#000000">
+<meta name="description" content="UL’s Blog 是一个围绕思想、教育、文化、综合事务与个人图书馆构建的数字空间。记录思考，保存学习，整理生活，让重要的事持续生长。">
+<meta property="og:title" content="UL’s Blog"><meta property="og:description" content="A personal digital space for thoughts, education, culture, affairs and knowledge.">
+<title>UL’s Blog — Personal Digital Space</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='black'/%3E%3Ctext x='50' y='66' font-size='43' text-anchor='middle' fill='white' font-family='Arial' font-weight='bold'%3EUL%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="./assets/site.css">
 </head>
 <body>
-<div id="intro" aria-label="UL’s Blog"><div class="intro-mark">UL<span>.</span></div><div class="intro-caption">A PERSONAL DIGITAL SPACE</div></div>
-<header class="mobile-top"><button id="mobile-menu" aria-label="菜单">☰</button><a class="brand" href="#">UL<span>.</span></a><button id="mobile-account">◎</button></header>
+<div id="intro" aria-hidden="true"><div class="intro-mark">UL</div></div>
+<div class="mobile-top"><button id="mobile-menu" aria-label="打开导航">☰</button><a class="brand" href="#home">UL</a><button id="mobile-account" aria-label="账户">◉</button></div>
 <div class="layout">
 <aside class="left-rail">
-<a class="brand brand-large" href="#" aria-label="UL’s Blog">UL<span>.</span></a>
-<nav id="nav">
+<a class="brand brand-large" href="#home" aria-label="UL’s Blog 首页">UL</a>
+<nav id="nav" aria-label="主导航">
 <button class="nav-item active" data-view="home"><b>⌂</b><span>首页</span></button>
 <button class="nav-item" data-view="thoughts"><b>✳</b><span>思想</span></button>
 <button class="nav-item" data-view="education"><b>▤</b><span>教育</span></button>
-<button class="nav-item" data-view="culture"><b>◈</b><span>文化</span></button>
+<button class="nav-item" data-view="culture"><b>◇</b><span>文化</span></button>
 <button class="nav-item" data-view="affairs"><b>▦</b><span>综合事务</span></button>
 <button class="nav-item" data-view="library"><b>▣</b><span>图书馆</span></button>
 <button class="nav-item" data-view="profile"><b>◎</b><span>个人主页</span></button>
+<button class="nav-item" data-view="oa" id="oa-nav" hidden><b>⌘</b><span>OA 系统</span></button>
 </nav>
-<button class="compose-button" id="open-compose">发布</button>
-<div class="account-mini" id="account-mini"><div class="avatar">UL</div><div><strong>UL’s Blog</strong><small>@untholionleen</small></div><button id="account-menu">···</button></div>
+<button class="compose-button" id="open-compose">发布内容</button>
+<div class="account-mini" id="account-mini"><div class="avatar">UL</div><div><strong>UL’s Blog</strong><small>@untholionleen</small></div><button id="account-menu" aria-label="账户菜单">···</button></div>
 </aside>
 <main class="feed">
-<div class="feed-head"><div><h1 id="view-title">首页</h1><p id="view-subtitle">记录思想，收藏生活，持续生长。</p></div><button id="refresh" title="刷新">↻</button></div>
-<section class="composer" id="composer"><div class="avatar">UL</div><div class="composer-main"><textarea id="post-body" maxlength="3000" placeholder="此刻有什么新想法？"></textarea><div class="composer-bottom"><select id="post-section" aria-label="发布分类"><option value="thoughts">思想</option><option value="education">教育</option><option value="culture">文化</option><option value="affairs">综合事务</option><option value="library">图书馆</option></select><button id="publish" class="pill-button">发布</button></div></div></section>
-<div id="timeline"><div class="empty-state"><div class="empty-mark">UL<span>.</span></div><h2>让想法有迹可循。</h2><p>这里是 UL’s Blog 的起点。登录后发布第一条动态，逐步建立你的个人数字档案。</p></div></div>
+<header class="feed-head"><div><h1 id="view-title">首页</h1><p id="view-subtitle">记录思想，收藏生活，持续生长。</p></div><button id="refresh" title="刷新内容" aria-label="刷新">↻</button></header>
+<section class="composer" id="composer" hidden><div class="avatar">UL</div><div class="composer-main"><textarea id="post-body" maxlength="3000" placeholder="此刻有什么新想法？"></textarea><div class="composer-bottom"><select id="post-section" aria-label="发布分类"><option value="thoughts">思想</option><option value="education">教育</option><option value="culture">文化</option><option value="affairs">综合事务</option><option value="library">图书馆</option></select><button id="publish" class="pill-button">发布</button></div></div></section>
+<div id="timeline" aria-live="polite"><div class="empty-state"><div class="empty-mark">UL</div><h2>让想法有迹可循。</h2><p>UL’s Blog 正在开启。这里将成为思想、学习、文化与日常事务的个人数字档案。</p></div></div>
 </main>
 <aside class="right-rail">
-<div class="search-box"><span>⌕</span><input id="search" placeholder="搜索 UL’s Blog"></div>
+<div class="search-box"><span>⌕</span><input id="search" placeholder="搜索 UL’s Blog" aria-label="搜索"></div>
 <section class="side-card welcome"><span class="eyebrow">WELCOME TO MY SPACE</span><h2>Make room<br>for what matters.</h2><p>一个关于思想、学习、文化与日常的个人数字空间。</p><div class="side-rule"></div><div class="side-meta"><span>EST.</span><strong>UL’s Blog</strong></div></section>
-<section class="side-card"><span class="eyebrow">EXPLORE</span><button class="side-link" data-view="thoughts">思想记录 <span>↗</span></button><button class="side-link" data-view="education">学习档案 <span>↗</span></button><button class="side-link" data-view="culture">文化收藏 <span>↗</span></button><button class="side-link" data-view="library">个人图书馆 <span>↗</span></button></section>
-<section class="side-card account-card"><span class="eyebrow">YOUR ACCOUNT</span><div id="auth-summary">尚未登录</div><button class="outline-button" id="auth-open">登录 / 注册</button><button class="text-button" id="security-open">账户安全设置</button><div id="admin-area" hidden><button class="text-button" id="invite-open">邀请用户</button></div></section>
+<section class="side-card"><span class="eyebrow">EXPLORE</span><button class="side-link" data-view="thoughts">思想记录 <span>↗</span></button><button class="side-link" data-view="education">学习档案 <span>↗</span></button><button class="side-link" data-view="culture">文化收藏 <span>↗</span></button><button class="side-link" data-view="affairs">综合事务 <span>↗</span></button><button class="side-link" data-view="library">个人图书馆 <span>↗</span></button></section>
+<section class="side-card account-card"><span class="eyebrow">YOUR ACCOUNT</span><div id="auth-summary">尚未登录</div><button class="outline-button" id="auth-open">登录 / 注册</button><button class="text-button" id="security-open">账户安全设置</button><div id="admin-area" hidden><button class="text-button" id="invite-open">邀请用户</button><button class="text-button" data-view="oa">打开 OA 系统</button></div></section>
 <footer>© <span id="year"></span> UL’s Blog · Built with care.<br>Independent personal project.</footer>
 </aside>
 </div>
-<div class="modal-backdrop" id="modal" hidden><section class="modal"><button class="modal-close" id="modal-close">×</button><div id="modal-content"></div></section></div>
+<div class="modal-backdrop" id="modal" hidden><section class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title"><button class="modal-close" id="modal-close" aria-label="关闭">×</button><div id="modal-content"></div></section></div>
 <div class="toast" id="toast" role="status"></div>
 <script type="module" src="./assets/site.js"></script>
-<script type="module" src="./assets/auth-recovery.js"></script>
 </body></html>
