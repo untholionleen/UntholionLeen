@@ -140,10 +140,11 @@ Project URL：`https://wzpysyebbhordwkfwmaw.supabase.co`
 - **第一阶段：** 黑白 X 式响应式前端、UL 启动动画、个人主页、五个主要内容空间、Supabase 基础认证。
 - **第二阶段：** 首页内容的可视化管理（个人资料、照片、日期/倒计时、荣誉、社交平台），见 [主页 OA 管理指南](docs/PHASE-2-HOMEPAGE-GUIDE.md)。
 - **第三阶段：** 五大内容模块的详细子页面与资源目录。
-- **第四阶段：** 完整 OA：社交平台与首页图片管理、用户与角色管理、委派管理员、内容审核、版本历史、回收站、文件管理和审计。
-- **第五阶段：** RLS/Storage/Edge Function 安全审计、无障碍、性能与多设备测试。
-- **第六阶段：** PWA；随后再评估 Android/iOS App 与 Windows/macOS 桌面端。
-- **第七阶段：** ISO 或离线启动环境需单独定义需求，不作为普通网页打包。
+- **第四阶段：** OA 与媒体管理基础已接入；用户与角色管理、委派管理员、内容审核、版本历史、回收站和完整审计仍待验收。
+- **第五阶段：** 基础 RLS 与 Storage 策略已检查；安全审计、无障碍、性能与多设备测试继续完善。
+- **第六阶段：** PWA 规划，尚未完成发行。
+- **第七阶段：** Android/iOS 与 Windows/macOS App 规划，尚未构建发行包。
+- **第八阶段：** ISO/离线环境需单独定义操作系统与维护要求，尚未构建。
 
 **UL’s Blog — A personal digital space for thoughts, learning, culture, work and knowledge.**
 
@@ -152,6 +153,7 @@ Project URL：`https://wzpysyebbhordwkfwmaw.supabase.co`
 
 - [从零开始的新手指南（注册、邮件模板、Owner、隐私、OA）](docs/BEGINNER-GUIDE.md)
 - [第二阶段：主页 OA 管理操作指南](docs/PHASE-2-HOMEPAGE-GUIDE.md)
+- [第三至第八阶段：可视化建站、媒体库、安全与多端发行](docs/PHASE-3-TO-8-IMPLEMENTATION.md)
 
 - [Owner 首次初始化](docs/supabase/OWNER-SETUP.md)
 - [Auth 邮件模板与配置步骤](docs/supabase/EMAIL-SETUP.md)
