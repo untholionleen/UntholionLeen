@@ -76,7 +76,7 @@ RLS is enabled on these tables. Public feed queries are limited to rows with `vi
 3. **Magic link or OTP** — passwordless email sign-in uses `auth.signInWithOtp`; the email template determines whether a link or code is delivered.
 4. **Change email address** — authenticated users request an email update; the new address must be verified according to the project's email-change confirmation setting.
 5. **Reset password** — the app requests a recovery email and allows the user to set a new password after returning to the site.
-6. **Reauthentication** — sensitive account changes call `auth.reauthenticate`, verify the one-time code, then perform the protected operation.
+6. **Reauthentication** — sensitive account changes call `auth.reauthenticate`; the emailed nonce is supplied to `updateUser` for the protected email/password change. The app does not treat the nonce as an ordinary sign-in OTP.
 
 ### Required Supabase Dashboard configuration
 
@@ -108,7 +108,7 @@ For production deliverability, configure a custom SMTP provider, test all six fl
 
 ### Initial owner role
 
-The owner account must have a trusted role in `site_roles`. Never grant administrator privileges based on editable `user_metadata`. The Edge Function uses server-side role verification. The SQL policies use trusted app metadata for privileged access.
+The owner account must have a trusted `owner` role in `site_roles` before it can use owner-only tools. The initial project currently contains one `member` role; do not assume it is the owner. After the owner has registered and confirmed their email, promote the exact verified account by matching its email in the Supabase SQL Editor. Never grant privileges based on editable `user_metadata`. The invite Edge Function validates the caller's JWT and `site_roles` on the server; database policies also use `site_roles`.
 
 ## GitHub Pages deployment
 
@@ -127,7 +127,7 @@ GitHub Pages is static hosting: there is no server-side Next.js runtime, server-
 - Never commit `service_role`, secret API keys, database passwords, access tokens, or SMTP credentials.
 - Keep RLS enabled for every exposed table.
 - Do not use `user_metadata` as an authorization source.
-- The Supabase project currently reports **Leaked Password Protection Disabled**. Enable it in Authentication password security settings before inviting broader audiences.
+- The Supabase project currently reports **Leaked Password Protection Disabled**. The current Supabase documentation notes that leaked-password protection is available on Pro and above; enable it in Authentication password security settings if your plan supports it.
 - Public GitHub Pages content is public. Do not store private documents or personal secrets in the repository.
 - Before production use, test sign-up confirmation, password sign-in, magic link, OTP, invitation, email change, recovery, reauthentication, sign-out, and RLS boundaries.
 
@@ -143,3 +143,19 @@ GitHub Pages is static hosting: there is no server-side Next.js runtime, server-
 ## Copyright
 
 Copyright © 2026 UL’s Blog. All rights reserved.
+
+
+## Authentication acceptance checklist
+
+The frontend now includes the six requested entry points and flows: email-confirmed sign-up, owner/admin invitation, passwordless Magic Link or email OTP, verified email change, password recovery with a new-password screen, and reauthentication before sensitive account changes.
+
+These flows also depend on project-level Supabase Auth settings that are not stored in Git:
+- Set **Site URL** to `https://untholionleen.github.io/UntholionLeen/`.
+- Add `https://untholionleen.github.io/UntholionLeen/**` to the allowed redirect URLs.
+- Enable the Email provider and **Confirm email**.
+- Enable passwordless email sign-in and choose the secure email-change confirmation behavior.
+- Review the six email templates in Authentication → Email Templates. Use Supabase's built-in variables; never hard-code a token.
+- Configure custom SMTP before public launch if the built-in email sender's restrictions or rate limits are insufficient.
+- Test each flow with a separate test account and inbox before inviting real users.
+
+GitHub Pages is a static host. All privileged operations must remain in Supabase Edge Functions or database policies; the browser must never receive a service-role or secret key.
