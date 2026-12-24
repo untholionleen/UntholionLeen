@@ -219,3 +219,16 @@ p,.post-body,.home-profile-copy,.feed-header,.content-block{overflow-wrap:break-
 @media(max-width:420px){#share-site{display:none}.page-manager-shell{padding:9px}.page-admin-card{padding:10px}}
 
 #splash .splash-mark{animation-play-state:paused}
+
+
+/* Dynamic pages remain reachable on mobile; each can carry its own uploaded icon */
+.primary-nav .nav-icon img{display:block;width:22px;height:22px;object-fit:contain}
+.dynamic-nav-glyph{display:grid;place-items:center;width:22px;height:22px;border:1px solid currentColor;border-radius:7px;font-size:12px;font-weight:700;line-height:1}
+@media(max-width:760px){
+ .primary-nav{justify-content:flex-start!important;overflow-x:auto!important;overflow-y:hidden!important;scrollbar-width:none}
+ .primary-nav::-webkit-scrollbar{display:none}
+ .primary-nav .nav-link[data-dynamic-page]{display:flex!important;flex:0 0 52px;min-width:52px}
+ .primary-nav .nav-link{max-width:72px}
+ .primary-nav .nav-label{display:none!important}
+ .primary-nav .nav-icon{display:flex!important;align-items:center;justify-content:center}
+}
