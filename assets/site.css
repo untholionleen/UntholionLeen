@@ -241,3 +241,43 @@ p,.post-body,.home-profile-copy,.feed-header,.content-block{overflow-wrap:break-
 .post-manager-actions{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}.post-manager-actions button{border:1px solid #343a40;background:#101316;color:#f3f4f5;border-radius:8px;padding:7px 10px;cursor:pointer}.post-manager-actions button:hover{background:#22272b}
 .error-text{color:#ff9b9b}
 @media(max-width:600px){.post-manager-row{flex-direction:column}.post-manager-actions{justify-content:flex-start}}
+
+
+/* UL's Blog · rich publishing, protected honors, and two-column homepage */
+.calendar-day.today{background:#1d9bf0;color:#fff;font-weight:900;box-shadow:0 0 0 2px rgba(29,155,240,.35),0 5px 16px rgba(29,155,240,.28);transform:scale(1.1);z-index:1}
+.home-grid{grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);align-items:start;min-width:0}
+.home-main-stack,.home-side-stack{min-width:0}
+.home-side-stack .home-calendar{margin:0;border-bottom:1px solid var(--line,#2f3336)}
+.home-recent .post{padding:15px 0}
+.home-recent .post:last-child{border-bottom:0}
+.home-recent .post-body{max-height:260px;overflow:hidden}
+.home-recent .post-attachments{margin-top:12px}
+.award-image-guard{position:relative;overflow:hidden;border-radius:12px;isolation:isolate;background:#101214;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.award-image-guard img{display:block;width:100%;height:180px;object-fit:contain;pointer-events:none;user-select:none;-webkit-user-drag:none;filter:saturate(.92)}
+.award-image-guard:after{content:"";position:absolute;inset:0;z-index:2;background:repeating-linear-gradient(135deg,transparent 0 42px,rgba(255,255,255,.045) 43px 44px);pointer-events:none}
+.award-watermark{position:absolute;z-index:3;left:-12%;top:44%;width:124%;text-align:center;transform:rotate(-22deg);font-size:12px;letter-spacing:.16em;color:rgba(255,255,255,.42);text-shadow:0 1px 4px rgba(0,0,0,.8);pointer-events:none;white-space:nowrap}
+.rich-editor-shell{border:1px solid #383e43;border-radius:14px;overflow:hidden;background:#090b0d}
+.rich-editor-toolbar{display:flex;flex-wrap:wrap;gap:6px;padding:10px;border-bottom:1px solid #30363b;background:#111519}
+.rich-editor-toolbar button{border:1px solid #363d43;background:#191f24;color:#e9edf0;border-radius:8px;padding:7px 10px;font-size:.78rem;cursor:pointer}
+.rich-editor-toolbar button:hover{background:#26313a;border-color:#4b5963}
+.rich-editor{min-height:210px;max-height:520px;overflow:auto;padding:16px;outline:none;line-height:1.8;color:#f2f4f5;overflow-wrap:anywhere}
+.rich-editor:empty:before{content:attr(data-placeholder);color:#747d85;pointer-events:none}
+.rich-editor img{max-width:100%;max-height:420px;object-fit:contain;border-radius:8px}
+.rich-editor h2{font-size:1.25rem;margin:.8em 0 .35em}
+.rich-editor blockquote{border-left:3px solid #1d9bf0;padding-left:12px;color:#b9c3cb;margin:12px 0}
+.rich-attachment-list,.post-attachments{display:grid;gap:8px;margin-top:12px}
+.rich-attachment-chip,.post-attachments a{display:flex;align-items:center;gap:10px;min-width:0;padding:10px 12px;border:1px solid #343b41;border-radius:10px;background:#101418;color:#e8edf1;text-decoration:none}
+.rich-attachment-chip span,.post-attachments a{overflow-wrap:anywhere}
+.rich-attachment-chip small,.post-attachments small{margin-left:auto;color:#929ca5;font-size:.72rem;white-space:nowrap}
+.rich-attachment-chip button{border:0;background:transparent;color:#aeb8c0;font-size:1.1rem;cursor:pointer}
+.post-attachments>b{font-size:.78rem;color:#aeb8c0}
+.post-attachments a:hover{border-color:#1d9bf0;background:#101d27}
+.post-attachments a span{font-size:1.1rem;color:#1d9bf0}
+.post-body img{max-width:100%;height:auto;border-radius:10px;display:block;margin:12px 0}
+.post-body h2,.post-body h3{margin:16px 0 8px;line-height:1.4}
+.post-body ul,.post-body ol{padding-left:24px;margin:10px 0}
+.post-body blockquote{margin:12px 0;padding:10px 14px;border-left:3px solid #1d9bf0;background:#101820;color:#c9d3dc;border-radius:0 8px 8px 0}
+.post-body pre,.post-body code{white-space:pre-wrap;overflow-wrap:anywhere}
+.post-body a{color:#68b8ff;text-decoration:underline;text-underline-offset:3px}
+@media(max-width:900px){.home-grid{grid-template-columns:1fr}.home-side-stack{border-left:0;border-top:1px solid var(--line,#2f3336)}.home-side-stack .home-calendar{border-bottom:1px solid var(--line,#2f3336)}}
+@media(max-width:600px){.rich-editor-toolbar{gap:5px;padding:8px}.rich-editor-toolbar button{padding:6px 8px;font-size:.72rem}.rich-editor{min-height:180px;padding:12px}.award-image-guard img{height:150px}}
