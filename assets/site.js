@@ -94,7 +94,7 @@ async function refreshSession(){
   const {data:role}=await db.from('site_roles').select('role').eq('user_id',currentUser.id).maybeSingle();
   currentRole=role?.role||'member';
  }
- $('#auth-open').textContent=currentUser?'账户设置':'登录 / 注册';
+ $('#auth-open').textContent=currentUser?'账户设置':'登录 / 注册';$('#admin-open').hidden=!(currentUser&&['owner','admin'].includes(currentRole));
  $('#rail-account .account-copy b').textContent=currentUser?.email||'UL’s Blog';
  $('#rail-account .account-copy small').textContent=currentUser?'已登录':'个人数字空间';
  await fetchPosts();await loadSideData();await render();
@@ -171,6 +171,6 @@ async function recoverySubmit(e){
   setTimeout(()=>close('#reset-complete-dialog'),900);
  }catch(err){$('#recovery-status').textContent=err.message||'密码更新失败。';}
 }
-function init(){const splash=$('#splash');splash.addEventListener('animationend',()=>$('#app').classList.remove('is-hidden'),{once:true});setTimeout(()=>$('#app').classList.remove('is-hidden'),2150);document.querySelectorAll('[data-auth-tab]').forEach(b=>b.onclick=()=>setAuthTab(b.dataset.authTab));$('#auth-open').onclick=()=>currentUser?open('#settings-dialog'):open('#auth-dialog');$('#auth-form').onsubmit=authSubmit;$('#compose-open').onclick=()=>currentUser?open('#compose-dialog'):open('#auth-dialog');$('#compose-form').onsubmit=composeSubmit;$('#invite-form').onsubmit=inviteSubmit;$('#reset-complete-form').onsubmit=recoverySubmit;$('#rail-account').onclick=()=>currentUser?open('#settings-dialog'):open('#auth-dialog');initSearch();securityHandlers();const hash=location.hash.replace('#','');if(names[hash])currentView=hash;setAuthTab('signin');db?.auth.onAuthStateChange(()=>{refreshSession()});refreshSession();window.addEventListener('hashchange',()=>{const v=location.hash.replace('#','');if(names[v])setView(v)});}
+function init(){const splash=$('#splash');splash.addEventListener('animationend',()=>$('#app').classList.remove('is-hidden'),{once:true});setTimeout(()=>$('#app').classList.remove('is-hidden'),2150);document.querySelectorAll('[data-auth-tab]').forEach(b=>b.onclick=()=>setAuthTab(b.dataset.authTab));$('#auth-open').onclick=()=>currentUser?open('#settings-dialog'):open('#auth-dialog');$('#admin-open').onclick=()=>setView('oa');$('#auth-form').onsubmit=authSubmit;$('#compose-open').onclick=()=>currentUser?open('#compose-dialog'):open('#auth-dialog');$('#compose-form').onsubmit=composeSubmit;$('#invite-form').onsubmit=inviteSubmit;$('#reset-complete-form').onsubmit=recoverySubmit;$('#rail-account').onclick=()=>currentUser?open('#settings-dialog'):open('#auth-dialog');initSearch();securityHandlers();const hash=location.hash.replace('#','');if(names[hash])currentView=hash;setAuthTab('signin');db?.auth.onAuthStateChange(()=>{refreshSession()});refreshSession();window.addEventListener('hashchange',()=>{const v=location.hash.replace('#','');if(names[v])setView(v)});}
 document.addEventListener('DOMContentLoaded',init);
 })();
