@@ -115,6 +115,18 @@ Project URL：`https://wzpysyebbhordwkfwmaw.supabase.co`
 - SMTP 凭据；
 - GitHub Personal Access Token 或其他私密令牌。
 
+## 本轮新增：可视化内容管理与宣传分享
+
+- [内容搭建器与分享指南](docs/CONTENT-BUILDER-AND-SHARING.md)：页面层级、图形化区块、3/5/8/10/全部分页、媒体上传、回收站、文章/页面/文件分享。
+- [Logo 源文件与海报使用指南](docs/LOGO-AND-PROMOTION.md)：官方 SVG 路径、原始文件地址与海报排版建议。
+- 页面可在 OA 中新增、编辑、发布、移入回收站和恢复；旧页面数据保留。
+- 新增 Supabase Edge Function `share`：只为已公开页面、公开文章和公开媒体生成社交预览元数据，不提供写入能力。
+- 文章发布以数据库返回新记录为成功依据；前台有手动刷新、Realtime 订阅和页面重新聚焦同步。
+- 首页/站点品牌可编辑名称、简介、Logo、启动动画倍率和时长。
+
+分享解析服务：
+`https://wzpysyebbhordwkfwmaw.supabase.co/functions/v1/share`
+
 ## GitHub Pages 部署
 
 仓库已配置 `.github/workflows/pages.yml`：
