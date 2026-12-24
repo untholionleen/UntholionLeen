@@ -58,7 +58,7 @@ PPT 是内容来源，不代表所有字段都必须公开。出生日期、详�
 - 黑色画布、白色 UL 标识和文字优先导航。
 - 桌面端三栏布局：左侧栏目导航、中间主要内容、右侧辅助信息。
 - 手机端单栏内容，底部主导航仅显示六个栏目图形图标（含下载中心），并保留 aria-label 与 title 辅助识别；桌面端保留文字导航。
-- 启动动画：黑底白色 UL 静止约 1 秒，随后放大约 1 秒，再进入网站；尊重系统减少动态效果设置。
+- 启动动画：黑底白色 UL 居中静止约 1 秒，随后整体尺寸放大 125% 并淡出，再进入网站；尊重系统减少动态效果设置。
 - 公开内容以信息流形式呈现；后续可扩展评论、回复、收藏、通知和私信等社交功能。
 
 ## 技术架构
@@ -146,3 +146,13 @@ Project URL：`https://wzpysyebbhordwkfwmaw.supabase.co`
 - **第七阶段：** ISO 或离线启动环境需单独定义需求，不作为普通网页打包。
 
 **UL’s Blog — A personal digital space for thoughts, learning, culture, work and knowledge.**
+
+
+## 新手操作入口
+
+- [Owner 首次初始化](docs/supabase/OWNER-SETUP.md)
+- [Auth 邮件模板与配置步骤](docs/supabase/EMAIL-SETUP.md)
+- [隐私与安全检查表](docs/supabase/PRIVACY-SECURITY.md)
+- [六份可复制 HTML 邮件模板](docs/supabase-email-templates/README.md)
+
+照片管理位于 OA 的“首页照片管理”。首页照片使用公开横幅存储；请只上传明确同意公开的家庭合照。
