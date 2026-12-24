@@ -291,11 +291,11 @@ function wirePostManager(){
   event.preventDefault();
   const id=$('#managed-post-id').value,section=$('#managed-post-section').value.trim(),editorHtml=sanitizeRichHtml($('#managed-editor').innerHTML),body=postPlainText(editorHtml),status=$('#managed-post-status').value,visibility=$('#managed-post-visibility').value;
   if(!/^[a-z0-9][a-z0-9-]{1,79}$/.test(section)){say('栏目标识格式不正确');return;}
-  if(!body&&!postEditorAttachments.managed.length){say('正文或附件至少填写一项');return;}
+  if(!body&&!postEditorAttachments.managed.length&&!editorHtml.includes('<img')){say('正文、图片或附件至少填写一项');return;}
   const submit=form.querySelector('button[type="submit"]');submit.disabled=true;
   try{
    const original=managedPosts.find(p=>p.id===id);
-   const patch={title:$('#managed-post-title').value.trim(),section,body:body||'[含附件]',content_html:editorHtml,attachments:postEditorAttachments.managed,status,visibility,published_at:status==='published'?(original?.published_at||new Date().toISOString()):null,updated_at:new Date().toISOString()};
+   const patch={title:$('#managed-post-title').value.trim(),section,body:body||'[含图片/附件]',content_html:editorHtml,attachments:postEditorAttachments.managed,status,visibility,published_at:status==='published'?(original?.published_at||new Date().toISOString()):null,updated_at:new Date().toISOString()};
    const {error}=await db.from('posts').update(patch).eq('id',id);if(error)throw error;
    form.classList.add('hidden');await fetchPosts();await renderPostAdminList();await render();say('文章修改已保存');
   }catch(error){say('保存失败：'+error.message);}finally{submit.disabled=false;}
@@ -775,11 +775,11 @@ async function composeSubmit(e){
  e.preventDefault();if(!currentUser){open('#auth-dialog');return;}
  const section=$('#post-section').value,title=$('#post-title').value.trim();
  const contentHtml=sanitizeRichHtml($('#compose-editor').innerHTML),body=postPlainText(contentHtml),attachments=postEditorAttachments.compose||[];
- if(!body&&!attachments.length){say('请先填写正文或添加附件');return;}
+ if(!body&&!attachments.length&&!contentHtml.includes('<img')){say('请先填写正文、插入图片或添加附件');return;}
  const submit=$('#compose-form button[type="submit"]');submit.disabled=true;
  try{
   const {data:created,error}=await db.from('posts').insert({
-   author_id:currentUser.id,section,title,body:body||'[含附件]',content_html:contentHtml,attachments,
+   author_id:currentUser.id,section,title,body:body||'[含图片/附件]',content_html:contentHtml,attachments,
    visibility:'public',status:'published',published_at:new Date().toISOString()
   }).select('id,author_id,section,title,body,content_html,attachments,created_at,published_at,visibility,status').single();
   if(error)throw error;
