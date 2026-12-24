@@ -192,7 +192,7 @@ function pageAdminMarkup(){
    <label>URL 标识（小写英文、数字和连字符）<input id="page-slug" pattern="[a-z0-9][a-z0-9-]{1,79}" maxlength="80" required placeholder="例如：thoughts"></label>
    <label>父级页面<select id="page-parent"><option value="">顶级栏目</option>${parentOptions}</select></label>
    <label>页面类型<select id="page-type"><option value="collection">栏目 / 目录页</option><option value="page">内容页</option><option value="link">外部链接直达页</option></select></label>
-   <label>页面简介<input id="page-summary" maxlength="500"></label>
+   <label>页面简介<input id="page-summary" maxlength="500"></label><label>导航图标 HTTPS 地址（可选）<input id="page-icon" type="url" placeholder="可以留空，系统会使用栏目首字"></label><label>或上传导航图标<input id="page-icon-file" type="file" accept="image/png,image/jpeg,image/webp,image/avif"></label>
    <label>外部链接（HTTPS）<input id="page-url" type="url" placeholder="https://"></label>
    <label>封面图地址（HTTPS，可选）<input id="page-cover" type="url" placeholder="上传后粘贴媒体库链接"></label>
    <label>或上传封面图<input id="page-cover-file" type="file" accept="image/jpeg,image/png,image/webp,image/gif"></label>
@@ -209,7 +209,7 @@ function editPage(id){
  const p=sitePages.find(x=>x.id===id);if(!p)return;
  const form=$('#page-form');form.reset();$('#page-id').value=p.id;$('#page-title-input').value=p.title;$('#page-slug').value=p.slug;
  $('#page-parent').value=p.parent_id||'';$('#page-type').value=p.page_type;$('#page-summary').value=p.summary||'';
- $('#page-url').value=p.external_url||'';$('#page-cover').value=p.cover_url||'';$('#page-order')?.remove();
+ $('#page-url').value=p.external_url||'';$('#page-cover').value=p.cover_url||'';$('#page-icon').value=p.icon_url||'';$('#page-order')?.remove();
  $('#page-nav').checked=!!p.show_in_nav;$('#page-public').checked=!!p.is_public;
  pageEditorBlocks=Array.isArray(p.blocks)?JSON.parse(JSON.stringify(p.blocks)):[];
  $('#page-blocks-host').innerHTML=pageBlockEditorMarkup();form.classList.remove('hidden');form.scrollIntoView({behavior:'smooth',block:'start'});wirePageBlockEditor();
@@ -259,8 +259,13 @@ function wireSitePageManager(){
  const search=$('#page-search'),size=$('#page-page-size');
  if(search)search.oninput=()=>{pageListPage=1;renderPageAdminList();};
  if(size)size.onchange=()=>{pageListSize=size.value;pageListPage=1;renderPageAdminList();};
- $('#page-add').onclick=()=>{form.reset();$('#page-id').value='';$('#page-cover').value='';$('#page-public').checked=false;pageEditorBlocks=[];$('#page-blocks-host').innerHTML=pageBlockEditorMarkup();form.classList.remove('hidden');wirePageBlockEditor();form.scrollIntoView({behavior:'smooth',block:'start'});};
+ $('#page-add').onclick=()=>{form.reset();$('#page-id').value='';$('#page-cover').value='';$('#page-icon').value='';$('#page-public').checked=false;pageEditorBlocks=[];$('#page-blocks-host').innerHTML=pageBlockEditorMarkup();form.classList.remove('hidden');wirePageBlockEditor();form.scrollIntoView({behavior:'smooth',block:'start'});};
  $('#page-cancel').onclick=()=>form.classList.add('hidden');
+ $('#page-icon-file').onchange=async()=>{
+  const file=$('#page-icon-file').files?.[0];if(!file)return;
+  if(file.size>2*1024*1024){say('导航图标最大 2 MB');$('#page-icon-file').value='';return;}
+  try{$('#page-icon').value=await uploadPageMedia(file,'icons');say('导航图标已上传');}catch(error){say('图标上传失败：'+error.message);}finally{$('#page-icon-file').value='';}
+ };
  $('#page-cover-file').onchange=async()=>{
   const file=$('#page-cover-file').files?.[0];if(!file)return;
   try{$('#page-cover').value=await uploadPageMedia(file,'covers');say('封面图已上传');}catch(error){say('封面上传失败：'+error.message);}finally{$('#page-cover-file').value='';}
@@ -280,7 +285,7 @@ function wireSitePageManager(){
     if((block.text||'').length>12000)throw new Error('单个正文区块不能超过 12000 字符');
    }
    const isPublic=$('#page-public').checked;
-   const value={title:$('#page-title-input').value.trim(),slug,parent_id:parent,page_type:$('#page-type').value,summary:$('#page-summary').value.trim(),external_url:$('#page-url').value.trim()||null,cover_url:$('#page-cover').value.trim()||null,blocks,sort_order:100,show_in_nav:$('#page-nav').checked,is_public:isPublic,status:isPublic?'published':'draft',updated_by:currentUser.id,updated_at:new Date().toISOString()};
+   const value={title:$('#page-title-input').value.trim(),slug,parent_id:parent,page_type:$('#page-type').value,summary:$('#page-summary').value.trim(),external_url:$('#page-url').value.trim()||null,icon_url:$('#page-icon').value.trim()||null,cover_url:$('#page-cover').value.trim()||null,blocks,sort_order:100,show_in_nav:$('#page-nav').checked,is_public:isPublic,status:isPublic?'published':'draft',updated_by:currentUser.id,updated_at:new Date().toISOString()};
    if(value.page_type==='link'&&!/^https:\/\//i.test(value.external_url||''))throw new Error('外部链接类型必须填写 HTTPS 地址');
    if(value.page_type!=='link')value.external_url=null;
    const id=$('#page-id').value;
@@ -429,7 +434,7 @@ async function loadSideData(){
  document.documentElement.style.setProperty('--splash-duration',(Math.min(5,Math.max(1,Number(siteBrand.splashDuration)||2)))+'s');
  const currentPageRecord=sitePages.find(p=>p.slug===currentView&&p.is_public);
  $('#page-title').textContent=names[currentView]||currentPageRecord?.title||(currentView.startsWith('media-')?'分享资源':currentView.startsWith('post-')?'分享记录':'首页');
- const nav=$('.primary-nav');if(nav){nav.querySelectorAll('[data-dynamic-page]').forEach(node=>node.remove());sitePages.filter(p=>p.show_in_nav&&p.is_public&&!p.parent_id&&p.status!=='archived').forEach(p=>{const link=document.createElement('a');link.href='#'+p.slug;link.dataset.view=p.slug;link.dataset.dynamicPage='1';link.className='nav-link';link.title=p.title;link.setAttribute('aria-label',p.title);link.innerHTML='<span class="nav-label">'+escapeHTML(p.title)+'</span>';nav.appendChild(link);});}
+ const nav=$('.primary-nav');if(nav){nav.querySelectorAll('[data-dynamic-page]').forEach(node=>node.remove());sitePages.filter(p=>p.show_in_nav&&p.is_public&&!p.parent_id&&p.status!=='archived').forEach(p=>{const link=document.createElement('a');link.href='#'+p.slug;link.dataset.view=p.slug;link.dataset.dynamicPage='1';link.className='nav-link';link.title=p.title;link.setAttribute('aria-label',p.title);const glyph=p.icon_url&&/^https:\/\//i.test(p.icon_url)?'<img src="'+escapeHTML(p.icon_url)+'" alt="">':'<span class="dynamic-nav-glyph">'+escapeHTML((p.title||'•').slice(0,1))+'</span>';link.innerHTML='<span class="nav-icon">'+glyph+'</span><span class="nav-label">'+escapeHTML(p.title)+'</span>';nav.appendChild(link);});}
  document.querySelectorAll('.brand-mark,.splash-mark,.empty-mark').forEach(img=>{if(siteBrand.logoUrl)img.src=siteBrand.logoUrl;});
  const {data:profileSetting,error:profileError}=await db.from('site_settings').select('value').eq('key','home_profile').maybeSingle();if(profileError)console.warn(profileError);
  if(profileSetting?.value&&typeof profileSetting.value==='object')homeProfile={...homeProfile,...profileSetting.value};
