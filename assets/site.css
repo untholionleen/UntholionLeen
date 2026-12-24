@@ -281,3 +281,18 @@ p,.post-body,.home-profile-copy,.feed-header,.content-block{overflow-wrap:break-
 .post-body a{color:#68b8ff;text-decoration:underline;text-underline-offset:3px}
 @media(max-width:900px){.home-grid{grid-template-columns:1fr}.home-side-stack{border-left:0;border-top:1px solid var(--line,#2f3336)}.home-side-stack .home-calendar{border-bottom:1px solid var(--line,#2f3336)}}
 @media(max-width:600px){.rich-editor-toolbar{gap:5px;padding:8px}.rich-editor-toolbar button{padding:6px 8px;font-size:.72rem}.rich-editor{min-height:180px;padding:12px}.award-image-guard img{height:150px}}
+
+
+/* Article navigation and standalone reading pages */
+.post-title-link{color:inherit;text-decoration:none;text-underline-offset:4px}
+.post-title-link:hover{color:#fff;text-decoration:underline}
+.post-foot{gap:12px;justify-content:flex-start}
+.post-detail-header{padding:30px 24px 22px}
+.post-detail-header h1{font-size:clamp(26px,4vw,38px);line-height:1.35;margin:12px 0}
+.post-detail-header .pill-outline{margin-top:14px}
+.post-detail-content{padding:clamp(20px,4vw,42px);min-height:45vh}
+.post-detail-content .post-body{font-size:16px;line-height:1.95;white-space:normal}
+.post-detail-content .post-body p{margin:0 0 1.1em}
+.post-detail-content .post-attachments{margin-top:28px}
+.page-post-feed .post{padding-left:0;padding-right:0}
+@media(max-width:600px){.post-detail-header{padding:22px 15px 18px}.post-detail-content{padding:20px 15px}.post-detail-content .post-body{font-size:15px}}
