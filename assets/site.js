@@ -22,31 +22,17 @@ function shareEndpoint(kind,params){
 async function shareLink(title,url){const target=new URL(url,location.href).href;try{if(navigator.share){await navigator.share({title:title||siteBrand.name,text:title||siteBrand.name,url:target});return;}if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(target);say('分享链接已复制');return;}window.prompt('复制此链接分享：',target);}catch(error){if(error?.name!=='AbortError')say('分享失败：'+error.message);}}
 async function renderSharedPost(id){const box=$('#timeline');box.innerHTML='<div class="loading-state">正在读取分享内容…</div>';const {data,error}=await db.from('posts').select('id,section,title,body,created_at,published_at,visibility,status').eq('id',id).eq('visibility','public').eq('status','published').maybeSingle();if(error||!data){box.innerHTML='<div class="empty-state"><h2>这条记录暂时无法访问</h2><p>它可能已被撤回，或不再公开。</p></div>';return;}box.innerHTML='<header class="feed-header"><h1>'+escapeHTML(data.title||'分享记录')+'</h1><p>'+escapeHTML(names[data.section]||'UL’s Blog')+' · '+dateText((data.published_at||data.created_at||'').slice(0,10))+'</p><button class="pill-outline" data-share-url="'+escapeHTML(shareEndpoint('post',{id:data.id}))+'" data-share-title="'+escapeHTML(data.title||'UL’s Blog')+'">分享这条记录</button></header>'+postCard(data);wireButtons();}
 async function renderSharedMedia(code){const box=$('#timeline');box.innerHTML='<div class="loading-state">正在读取分享资源…</div>';const {data,error}=await db.from('media_assets').select('id,title,public_url,mime_type,file_size,media_kind,share_code,caption').eq('share_code',code).eq('is_public',true).is('deleted_at',null).maybeSingle();if(error||!data){box.innerHTML='<div class="empty-state"><h2>分享资源不存在或已撤回</h2><p>请确认链接是否完整。</p></div>';return;}let preview='';if(data.media_kind==='image')preview='<img class="shared-media-preview" src="'+escapeHTML(data.public_url)+'" alt="'+escapeHTML(data.title)+'">';else if(data.media_kind==='video')preview='<video class="shared-media-preview" controls playsinline preload="metadata" src="'+escapeHTML(data.public_url)+'"></video>';else if(data.media_kind==='audio')preview='<audio controls src="'+escapeHTML(data.public_url)+'"></audio>';else preview='<a class="page-action-button" href="'+escapeHTML(data.public_url)+'" target="_blank" rel="noopener noreferrer" download>下载 / 打开文件</a>';box.innerHTML='<header class="feed-header"><span class="eyebrow">UL’S BLOG · SHARED RESOURCE</span><h1>'+escapeHTML(data.title)+'</h1><p>'+escapeHTML(data.caption||data.mime_type)+' · '+Math.ceil(data.file_size/1024)+' KB</p><div class="page-header-actions"><button class="pill-outline" data-share-url="'+escapeHTML(shareEndpoint('media',{code:data.share_code}))+'" data-share-title="'+escapeHTML(data.title)+'">分享短链接</button><a class="pill-outline" href="'+escapeHTML(data.public_url)+'" target="_blank" rel="noopener noreferrer">打开原文件</a></div></header><section class="content-block shared-media-view">'+preview+'</section>';wireButtons();}
-function postCard(p){const section=names[p.section]||'记录';return '<article class="post"><img class="avatar" src="./assets/ul-mark.svg?v=7" alt="UL"><div class="post-content"><div class="post-meta"><strong>UL’s Blog</strong><small>@untholionleen · '+dateText((p.published_at||p.created_at||'').slice(0,10))+'</small></div><div class="post-category">'+section+'</div>'+(p.title?'<h3>'+escapeHTML(p.title)+'</h3>':'')+'<div class="post-body">'+escapeHTML(p.body)+'</div><div class="post-foot"><button type="button" data-share="'+escapeHTML(p.id)+'">分享链接</button></div></div></article>';}
+function postCard(p){const section=names[p.section]||sitePages.find(page=>page.slug===p.section)?.title||'记录';return '<article class="post"><img class="avatar" src="./assets/ul-mark.svg?v=7" alt="UL"><div class="post-content"><div class="post-meta"><strong>UL’s Blog</strong><small>@untholionleen · '+dateText((p.published_at||p.created_at||'').slice(0,10))+'</small></div><div class="post-category">'+section+'</div>'+(p.title?'<h3>'+escapeHTML(p.title)+'</h3>':'')+'<div class="post-body">'+escapeHTML(p.body)+'</div><div class="post-foot"><button type="button" data-share="'+escapeHTML(p.id)+'">分享链接</button></div></div></article>';}
 function intro(view){const info={education:['教育','保存课程笔记、学习方法、科研训练与成长轨迹。'],culture:['文化','整理阅读、古文、潮汕文化、艺术与创作。'],affairs:['综合事务','管理项目进展、计划安排、生活事务与工作记录。'],library:['图书馆','收纳文献、书籍、资料、链接与个人知识索引。']}[view];return '<header class="feed-header"><h1>'+info[0]+'</h1><p>'+info[1]+'</p></header>';}
 async function fetchPosts(){
  if(!db){posts=[];return posts;}
  const columns='id,author_id,section,title,body,created_at,published_at,visibility,status';
- const merged=new Map();
- const {data:published,error:publishedError}=await db.from('posts').select(columns)
+ const {data,error}=await db.from('posts').select(columns)
   .eq('visibility','public').eq('status','published')
-  .order('published_at',{ascending:false,nullsFirst:false}).order('created_at',{ascending:false}).limit(100);
- if(publishedError)throw publishedError;
- for(const post of (published||[]))merged.set(post.id,post);
- if(currentUser){
-  let ownQuery=db.from('posts').select(columns).eq('author_id',currentUser.id)
-   .order('created_at',{ascending:false}).limit(100);
-  const {data:own,error:ownError}=await ownQuery;
-  if(ownError)throw ownError;
-  for(const post of (own||[]))merged.set(post.id,post);
-  if(['owner','admin'].includes(currentRole)){
-   const {data:all,error:allError}=await db.from('posts').select(columns)
-    .order('created_at',{ascending:false}).limit(120);
-   if(allError)throw allError;
-   for(const post of (all||[]))merged.set(post.id,post);
-  }
- }
- posts=[...merged.values()].sort((a,b)=>new Date(b.published_at||b.created_at)-new Date(a.published_at||a.created_at));
+  .order('published_at',{ascending:false,nullsFirst:false})
+  .order('created_at',{ascending:false}).limit(120);
+ if(error)throw error;
+ posts=data||[];
  lastContentSync=Date.now();
  return posts;
 }
@@ -411,6 +397,15 @@ async function loadSideData(){
  const {data:pages,error:pagesError}=await db.from('site_pages').select('id,parent_id,slug,title,summary,page_type,external_url,icon_url,cover_url,blocks,sort_order,show_in_nav,is_public,status,deleted_at,created_by,updated_by,created_at,updated_at,seo_title,seo_description').is('deleted_at',null).order('sort_order').order('created_at',{ascending:false}).limit(500);
  if(pagesError)throw pagesError;
  sitePages=(pages||[]).filter(p=>p.status!=='archived'&&!p.deleted_at);
+ const postSection=$('#post-section');
+ if(postSection){
+  const keep=postSection.value;
+  const base=[['education','教育'],['culture','文化'],['affairs','综合事务'],['library','图书馆']];
+  const dynamic=sitePages.filter(page=>page.is_public&&page.status==='published').map(page=>[page.slug,(page.parent_id?'　└ ':'')+page.title]);
+  const merged=new Map([...base,...dynamic]);postSection.innerHTML=[...merged.entries()].map(([value,label])=>'<option value="'+escapeHTML(value)+'">'+escapeHTML(label)+'</option>').join('');
+  if([...merged.keys()].includes(keep))postSection.value=keep;
+ }
+
  trashedPages=[];if(currentUser&&['owner','admin'].includes(currentRole)){const {data:trash,error:trashError}=await db.from('site_pages').select('id,slug,title,deleted_at,page_type').not('deleted_at','is',null).order('deleted_at',{ascending:false}).limit(200);if(trashError)console.warn(trashError);trashedPages=trash||[];}
  const {data:brandSetting,error:brandError}=await db.from('site_settings').select('value').eq('key','site_brand').maybeSingle();if(brandError)console.warn(brandError);
  if(brandSetting?.value&&typeof brandSetting.value==='object')siteBrand={...siteBrand,...brandSetting.value};
