@@ -99,7 +99,8 @@ function downloadsMarkup(){
  return '<header class="feed-header"><h1>下载中心</h1><p>集中整理常用办公软件、科研工具与个人授权分享资源。</p></header><section class="content-block"><h2>资源使用原则</h2><p>仅发布官方安装包、可信镜像或明确获得再分发授权的资源。每项资源应标注来源、版本、平台、文件大小、校验值、许可和核验日期。</p><p class="muted">暂无公开资源。</p></section><div class="section-links">'+cards+'</div><section class="content-block"><h2>版权与安全</h2><p>不提供未经授权的商业软件、游戏本体、付费数据库镜像或绕过版权保护的下载。下载文件上线前应完成来源核验、恶意软件扫描与 SHA-256 校验。</p></section>';
 }
 async function render(){const timeline=$('#timeline');if(!db){timeline.innerHTML='<div class="empty-state">Supabase SDK 暂时不可用，请刷新页面。</div>';return}
-if(currentView.startsWith('media-')){await renderSharedMedia(currentView.slice(6));}\nelse if(currentView.startsWith('post-')){await renderSharedPost(currentView.slice(5));}\nelse if(currentView==='home'){timeline.innerHTML=homeMarkup();}
+if(currentView.startsWith('media-')){await renderSharedMedia(currentView.slice(6));}
+else if(currentView.startsWith('post-')){await renderSharedPost(currentView.slice(5));}\nelse if(currentView==='home'){timeline.innerHTML=homeMarkup();}
 else if(currentView==='downloads'){timeline.innerHTML=downloadsMarkup();}
 else if(currentView==='oa'){if(!currentUser||!['owner','admin'].includes(currentRole)){timeline.innerHTML='<div class="empty-state"><h2>管理后台</h2><p>此区域仅对站点所有者和获授权管理员开放。</p><button class="pill-white" id="oa-login">登录 / 注册</button></div>';return}timeline.innerHTML='<header class="feed-header"><h1>管理后台</h1><p>所有修改均通过表单完成，不需要编辑代码。</p></header>'+
 '<section class="content-block"><h2>首页个人资料</h2><p>修改首页姓名、介绍、个人格言和教育经历。</p>'+profileAdminMarkup()+'</section>'+
