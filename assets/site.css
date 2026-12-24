@@ -22,3 +22,17 @@
 #admin-open[hidden]{display:none}
 @media(max-width:900px){.home-grid{grid-template-columns:1fr}.home-side-stack{border-left:0}.home-profile{padding:25px 20px}.home-profile-mark{width:88px;height:88px;flex-basis:88px}}
 @media(max-width:600px){.home-profile{align-items:flex-start}.home-profile-mark{width:58px;height:58px;flex-basis:58px;border-radius:16px}.home-profile-copy{min-width:0}.home-profile p{font-size:.9rem}.home-grid .content-block{padding:18px 16px}.countdown-grid{grid-template-columns:1fr}.countdown-card{display:grid;grid-template-columns:1fr auto auto;align-items:center;gap:8px}.countdown-card p{grid-column:1/-1}.home-education .timeline-item{grid-template-columns:1fr;gap:4px}.home-education .timeline-item time{grid-row:auto}.award-line{flex-direction:column;gap:4px}.award-line small{text-align:left}.home-sitemap{padding:20px 16px}}
+
+
+/* Brand refinement: transparent UL mark; centered startup lockup */
+#splash{display:grid;place-items:center;text-align:center}
+#splash .splash-mark{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) scale(1);margin:0}
+@keyframes mark-grow{0%,50%{transform:translate(-50%,-50%) scale(1);opacity:1}100%{transform:translate(-50%,-50%) scale(3.4);opacity:0}}
+.brand-mark,.avatar,.home-profile-mark img,.empty-mark{object-fit:contain}
+.home-profile-mark{background:transparent;border:0;border-radius:0;overflow:visible}
+.home-profile-mark img{padding:8px}
+.global-footer{display:block}
+@media(max-width:760px){
+ .primary-nav{justify-content:space-evenly;overflow-x:hidden}
+ .nav-link{flex:1 1 0;width:auto;min-width:0;max-width:72px}
+}
