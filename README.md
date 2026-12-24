@@ -94,12 +94,21 @@ Supabase documentation:
 Create the intended owner account through the website and confirm its email. Then open Supabase Dashboard → Authentication → Users and copy that account's UUID. In SQL Editor, replace the placeholder below with that exact UUID:
 
 ```sql
+begin;
+
 insert into public.site_roles (user_id, role)
 values ('REPLACE_WITH_OWNER_USER_UUID', 'owner')
 on conflict (user_id) do update set role = 'owner';
+
+-- Existing RLS admin policies also read the trusted app_metadata role claim.
+update auth.users
+set raw_app_meta_data = coalesce(raw_app_meta_data, '{}'::jsonb) || '{"role":"admin"}'::jsonb
+where id = 'REPLACE_WITH_OWNER_USER_UUID';
+
+commit;
 ```
 
-Only grant this role to the intended owner. Never grant owner privileges from client-side code. Keep the UUID private.
+Only grant these privileges to the intended owner. The site role controls the invitation UI and Edge Function; the trusted app_metadata claim is also required by the current admin RLS policies. Never grant either privilege from client-side code. Keep the UUID private.
 
 ## GitHub Pages deployment
 
