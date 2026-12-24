@@ -137,3 +137,21 @@ p,.post-body,.home-profile-copy,.feed-header,.content-block{overflow-wrap:break-
 /* Homepage order, lunar annotations and enlarged centered splash mark */
 .calendar-day{min-height:54px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border-radius:9px}.calendar-day b{font-size:14px}.calendar-day small{font-size:10px;color:#92999f;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}.calendar-day.today{outline:1px solid #fff;background:#171b20}.home-calendar{margin:18px 0}.home-profile+.content-block{margin-top:18px}
 #splash{display:grid!important;place-items:center!important;overflow:hidden!important}#splash .splash-mark{position:relative!important;inset:auto!important;width:clamp(220px,28vw,280px)!important;height:clamp(220px,28vw,280px)!important;margin:0!important;transform-origin:center center!important;animation:ul-splash-grow 2s cubic-bezier(.7,0,.2,1) forwards!important}@keyframes ul-splash-grow{0%,50%{transform:scale(1);opacity:1}100%{transform:scale(2);opacity:0}}@media(max-width:760px){.calendar-day{min-height:46px}.calendar-day small{font-size:9px}#splash .splash-mark{width:clamp(190px,48vw,230px)!important;height:clamp(190px,48vw,230px)!important}}
+
+/* Phase 3-8 foundation: dynamic portal pages, media, footer and responsive layout */
+#date-card{display:none!important}
+.page-content{display:flex;flex-direction:column;gap:18px}
+.page-block-heading{font-size:1.35rem;margin:22px 0 4px}
+.page-paragraph{line-height:1.9;white-space:normal}
+.page-media{margin:8px 0;display:flex;flex-direction:column;gap:8px}
+.page-media img,.page-media video,.page-cover{display:block;max-width:100%;width:100%;max-height:620px;object-fit:contain;border-radius:12px;background:#101214}
+.page-media figcaption{font-size:12px;color:#92999f}
+.page-link{color:#fff;text-decoration:underline;text-underline-offset:3px}
+#page-form{margin-top:16px}
+#page-form textarea{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;line-height:1.6}
+#media-upload-form{margin:14px 0}
+#footer-socials{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;padding:10px 0;color:#a2a9af}
+#footer-socials a{color:inherit;text-decoration:none}
+#footer-socials a:hover{color:#fff}
+.primary-nav .nav-link{white-space:nowrap}
+@media(max-width:760px){.primary-nav .nav-link[data-dynamic-page]{display:none}.page-content{padding:14px}.page-media img,.page-media video{max-height:420px}}
