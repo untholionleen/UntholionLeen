@@ -5,7 +5,7 @@ Deno.serve(async (req) => {
   const header = req.headers.get('Authorization');
   if (!header) return Response.json({ error: 'Unauthorized' }, { status: 401 });
   const url = Deno.env.get('SUPABASE_URL')!;
-  const anon = Deno.env.get('SUPABASE_ANON_KEY')!;
+  const anon = Deno.env.get('SUPABASE_ANON_KEY') ?? Deno.env.get('SUPABASE_PUBLISHABLE_KEY')!;
   const secret = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
   const caller = createClient(url, anon, { global: { headers: { Authorization: header } } });
   const { data: { user }, error: userError } = await caller.auth.getUser();
