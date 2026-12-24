@@ -414,7 +414,7 @@ async function loadSideData(){
  trashedPages=[];if(currentUser&&['owner','admin'].includes(currentRole)){const {data:trash,error:trashError}=await db.from('site_pages').select('id,slug,title,deleted_at,page_type').not('deleted_at','is',null).order('deleted_at',{ascending:false}).limit(200);if(trashError)console.warn(trashError);trashedPages=trash||[];}
  const {data:brandSetting,error:brandError}=await db.from('site_settings').select('value').eq('key','site_brand').maybeSingle();if(brandError)console.warn(brandError);
  if(brandSetting?.value&&typeof brandSetting.value==='object')siteBrand={...siteBrand,...brandSetting.value};
- document.title=siteBrand.name||'UL’s Blog';
+ document.title=siteBrand.name||'UL’s Blog';const siteDescription=siteBrand.description||'个人综合数字门户，记录学习、文化、项目与知识资源。';document.querySelector('meta[name="description"]')?.setAttribute('content',siteDescription);document.querySelector('meta[property="og:title"]')?.setAttribute('content',siteBrand.name||'UL’s Blog');document.querySelector('meta[property="og:description"]')?.setAttribute('content',siteDescription);if(siteBrand.logoUrl)document.querySelector('meta[property="og:image"]')?.setAttribute('content',siteBrand.logoUrl);
  document.documentElement.style.setProperty('--splash-scale',String(Math.min(4,Math.max(1,Number(siteBrand.splashScale)||2))));
  document.documentElement.style.setProperty('--splash-duration',(Math.min(5,Math.max(1,Number(siteBrand.splashDuration)||2)))+'s');
  const currentPageRecord=sitePages.find(p=>p.slug===currentView&&p.is_public);
