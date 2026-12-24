@@ -295,7 +295,7 @@ function wirePostManager(){
   const submit=form.querySelector('button[type="submit"]');submit.disabled=true;
   try{
    const original=managedPosts.find(p=>p.id===id);
-   const patch={title:$('#managed-post-title').value.trim(),section,body:body||'[含图片/附件]',content_html:editorHtml,attachments:postEditorAttachments.managed,status,visibility,published_at:status==='published'?(original?.published_at||new Date().toISOString()):null,updated_at:new Date().toISOString()};
+   const patch={title:$('#managed-post-title').value.trim(),section,category:section,body:body||'[含图片/附件]',content_html:editorHtml,attachments:postEditorAttachments.managed,status,visibility,published_at:status==='published'?(original?.published_at||new Date().toISOString()):null,updated_at:new Date().toISOString()};
    const {error}=await db.from('posts').update(patch).eq('id',id);if(error)throw error;
    form.classList.add('hidden');await fetchPosts();await renderPostAdminList();await render();say('文章修改已保存');
   }catch(error){say('保存失败：'+error.message);}finally{submit.disabled=false;}
