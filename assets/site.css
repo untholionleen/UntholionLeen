@@ -217,3 +217,5 @@ p,.post-body,.home-profile-copy,.feed-header,.content-block{overflow-wrap:break-
  .page-gallery img{height:auto;max-height:420px}
 }
 @media(max-width:420px){#share-site{display:none}.page-manager-shell{padding:9px}.page-admin-card{padding:10px}}
+
+#splash .splash-mark{animation-play-state:paused}
