@@ -1,57 +1,63 @@
 # UL’s Blog
 
-**UL’s Blog** is an independent personal digital space for thoughts, education, culture, everyday affairs and a curated personal library. It adopts an original monochrome social-feed interface, with responsive three-column navigation and a restrained X-inspired interaction language. It does not use X trademarks, proprietary assets or copied source code.
+**UL’s Blog** is a personal digital space for thoughts, education, culture, integrated affairs, and a curated library of knowledge.
 
-- **Repository:** https://github.com/untholionleen/UntholionLeen
 - **Live site:** https://untholionleen.github.io/UntholionLeen/
-- **Hosting:** GitHub Pages + GitHub Actions
+- **Repository:** https://github.com/untholionleen/UntholionLeen
 - **Backend:** Supabase
-- **Brand:** UL’s Blog
+- **Hosting:** GitHub Pages (GitHub Actions)
+- **Brand mark:** white “UL” on a black field
 
-## Product structure
+> The interface takes inspiration from the information hierarchy and interaction patterns of modern microblogging products, while using original UL branding, layout details, copy, and implementation. It is not affiliated with X Corp.
 
-| Area | Contents |
+## Product direction
+
+The site is intentionally text-first. Navigation and section identity use words rather than icon-only controls so the interface remains legible across desktop browsers, tablets, and phones.
+
+### Main spaces
+
+| Space | Purpose |
 | --- | --- |
-| Home | Personal introduction, five-section directory, important dates, honors, sitemap, contact entry and recent updates |
-| Thoughts | Reflections, essays, notes and personal viewpoints |
-| Education | Learning records, courses, study notes and academic milestones |
-| Culture | Reading, media, art, music and cultural collections |
-| Affairs | Personal projects, plans, schedules and everyday organization |
-| Library | Documents, references, reading materials and knowledge resources |
-| Profile | Biography, education timeline, interests and public-facing profile |
-| OA System | Authorized content publishing and administrative entry |
-| Account & Security | Sign-up confirmation, sign-in, Magic Link, OTP, invitations, password recovery, email changes and reauthentication |
+| 首页 | Latest public posts, overview, quick links |
+| 思想 | Essays, viewpoints, observations, reflections |
+| 教育 | Courses, study notes, research training, learning milestones |
+| 文化 | Reading, classical texts, Chaoshan culture, art and creative work |
+| 综合事务 | Projects, plans, personal operations and daily records |
+| 图书馆 | Papers, books, references, resources and knowledge indexes |
+| 关于 UL | Public profile, education timeline and interests |
+| OA 系统 | Authenticated publishing and account security entry |
 
-## Personal profile source
+### Visual language
 
-The profile section is based on the information supplied in the original presentation, while the presentation's old visual design is intentionally not reused. It includes the supplied education timeline and interests. Public contact details are not invented; they can be added after the owner chooses which channels to publish.
+- Pure black page background with white and restrained grey typography.
+- White UL monogram on black for favicon and white UL monogram on dark surfaces.
+- Three-column desktop composition: navigation rail, central timeline, discovery/sidebar column.
+- Single-column mobile experience with a text-labelled bottom navigation.
+- No icon-only section navigation.
+- A two-second opening sequence: UL remains still for the first second, enlarges during the second second, then reveals the page.
+- Reduced-motion preference is respected.
 
-## Interface
+## Architecture
 
-- Black background, high-contrast typography, monochrome surfaces and subtle borders.
-- Responsive three-column desktop layout; compact mobile navigation.
-- Sticky feed header, section navigation, search, modal account flows and toast feedback.
-- Intro screen shows only **UL**, holds for three seconds, then zooms away to reveal the site.
-- Honors, important dates and posts are read from Supabase.
-- Respects `prefers-reduced-motion`.
+This is a static frontend designed for GitHub Pages. It does not require a Node.js server at runtime.
 
-## Technology
+- `index.html`: application shell and accessible dialogs.
+- `assets/site.css`: responsive design system and motion.
+- `assets/site.js`: navigation, timeline, Supabase client, authentication and CRUD.
+- `assets/ul-mark.svg`: monochrome brand asset.
+- `.github/workflows/pages.yml`: GitHub Pages deployment workflow.
+- `404.html`: static-host fallback.
 
-- Static HTML, CSS and JavaScript ES modules.
-- Supabase JavaScript client v2.
-- Supabase Auth, Postgres, RLS, Storage and Edge Functions.
-- GitHub Actions publishes the repository root to GitHub Pages.
-- No Vercel deployment or server-side Next.js runtime.
+Supabase JavaScript client is loaded from jsDelivr at the pinned version `2.121.0`. The project URL and **publishable** key are public browser configuration. No service-role or secret key is included in this repository.
 
-GitHub Pages is static hosting. Auth, database operations, storage and privileged actions are provided by Supabase. Never put service-role or secret keys in browser code.
+## Supabase project
 
-## Supabase
+Project ref: `wzpysyebbhordwkfwmaw`
 
 Project URL: `https://wzpysyebbhordwkfwmaw.supabase.co`
 
-The browser uses a Supabase publishable key only. Publishable keys are designed for client applications; RLS and server-side functions enforce access control.
+The current database already contains these public-schema tables:
 
-Existing database foundation:
 - `profiles`
 - `site_roles`
 - `posts`
@@ -61,30 +67,34 @@ Existing database foundation:
 - `site_settings`
 - `audit_logs`
 
-Existing RLS policies and Storage buckets were inspected before this deployment. Public profile metadata, public posts and explicitly public milestones are readable; private resources, documents and certificates are not public. Review every new policy before adding new tables.
+RLS is enabled on these tables. Public feed queries are limited to rows with `visibility = 'public'` and `status = 'published'`. Authenticated users can create posts as themselves; private posts remain owner-scoped according to the existing policies.
 
-## Authentication flows
+### Authentication flows implemented in the client
 
-The front end includes:
-1. Confirm sign-up: email/password registration, with email confirmation handled by Supabase.
-2. Invite user: calls the protected `admin-invite` Edge Function; only owner/admin roles are accepted.
-3. Magic Link and email OTP: both use Supabase `signInWithOtp`; the active email template determines link vs numeric code.
-4. Change email: requests an email update and requires Supabase confirmation.
-5. Reset password: recovery email returns the user to a password update form.
-6. Reauthentication: sends a verification OTP before sensitive account changes.
+1. **Confirm sign up** — email/password registration calls `auth.signUp` and returns to the GitHub Pages URL after email verification.
+2. **Invite user** — the admin-only `invite-user` Edge Function validates the caller's JWT and database role before using the server-side service key to send an invitation.
+3. **Magic link or OTP** — passwordless email sign-in uses `auth.signInWithOtp`; the email template determines whether a link or code is delivered.
+4. **Change email address** — authenticated users request an email update; the new address must be verified according to the project's email-change confirmation setting.
+5. **Reset password** — the app requests a recovery email and allows the user to set a new password after returning to the site.
+6. **Reauthentication** — sensitive account changes call `auth.reauthenticate`, verify the one-time code, then perform the protected operation.
 
-### Required Dashboard settings
+### Required Supabase Dashboard configuration
 
-Set these in Supabase Dashboard → Authentication → URL Configuration:
+Set these values in **Authentication → URL Configuration**:
+
 - Site URL: `https://untholionleen.github.io/UntholionLeen/`
-- Redirect URL allow-list: `https://untholionleen.github.io/UntholionLeen/**`
+- Redirect URL: `https://untholionleen.github.io/UntholionLeen/**`
+- For local development only, add `http://localhost:*` if needed; remove it for production if it is no longer used.
 
-Under Authentication → Sign In / Providers → Email:
-- Enable email sign-ups.
-- Enable **Confirm email**.
-- Keep Magic Link / email OTP enabled.
+In **Authentication → Sign In / Providers → Email**:
 
-Under Authentication → Email Templates, review all six templates:
+- Enable email provider.
+- Enable **Confirm email** for sign-up.
+- Keep passwordless email sign-in enabled.
+- Set the email-change confirmation behavior deliberately; the recommended secure choice is to verify the new address (and, where available, both old and new addresses).
+
+In **Authentication → Email Templates**, review all six templates:
+
 - Confirm sign up
 - Invite user
 - Magic link or OTP
@@ -92,38 +102,44 @@ Under Authentication → Email Templates, review all six templates:
 - Reset password
 - Reauthentication
 
-**Important plan limitation:** Supabase projects created on or after June 3, 2026 on the Free plan cannot customize hosted email templates using the built-in email service. A custom SMTP provider, Send Email Hook or eligible paid plan is required for customized templates. The default sender also has strict delivery/rate limits; configure custom SMTP before inviting real users or opening registration widely.
+Use Supabase template variables such as `{{ .ConfirmationURL }}`, `{{ .Token }}`, `{{ .SiteURL }}`, and `{{ .RedirectTo }}`; never paste a real token into a template. Supabase's built-in email service may restrict template customization on some newly created Free projects; configure custom SMTP if the Dashboard reports that restriction.
 
-## GitHub Pages
+For production deliverability, configure a custom SMTP provider, test all six flows with real inboxes, and review email rate limits.
 
-The workflow `.github/workflows/pages.yml` deploys the repository root on pushes to `main`.
+### Initial owner role
 
-1. Open repository Settings → Pages.
-2. Set Source to **GitHub Actions**.
-3. Push to `main` or run the Pages workflow manually.
-4. Wait for the deployment job to complete.
-5. Visit https://untholionleen.github.io/UntholionLeen/.
+The owner account must have a trusted role in `site_roles`. Never grant administrator privileges based on editable `user_metadata`. The Edge Function uses server-side role verification. The SQL policies use trusted app metadata for privileged access.
 
-GitHub Pages on GitHub Free requires a public repository. No Vercel account is needed.
+## GitHub Pages deployment
 
-## First owner account
+The workflow runs on pushes to `main` and manual dispatch.
 
-Create the intended owner account on the site and confirm its email. Then use Supabase Dashboard → Authentication → Users to identify that account's UUID. Assign the owner role through the SQL Editor only after verifying the correct UUID. Never grant owner/admin from client-side code.
+1. Open repository **Settings → Pages**.
+2. Under **Build and deployment → Source**, select **GitHub Actions**.
+3. Push to `main` or run the workflow manually from **Actions**.
+4. Wait for the deployment job to finish, then visit the Pages URL above.
 
-```sql
-insert into public.site_roles (user_id, role)
-values ('YOUR_VERIFIED_USER_UUID', 'owner')
-on conflict (user_id) do update set role = 'owner';
-```
+GitHub Pages is static hosting: there is no server-side Next.js runtime, server-only environment variable, or private API key in the browser. Supabase supplies the backend services.
 
-For any privileged RLS policy that also checks trusted `app_metadata`, the same account must be granted the required trusted role from a secure administrative context. Do not use user-editable `user_metadata` for authorization.
+## Security notes
 
-## Scope and roadmap
+- Only the Supabase publishable key belongs in browser code.
+- Never commit `service_role`, secret API keys, database passwords, access tokens, or SMTP credentials.
+- Keep RLS enabled for every exposed table.
+- Do not use `user_metadata` as an authorization source.
+- The Supabase project currently reports **Leaked Password Protection Disabled**. Enable it in Authentication password security settings before inviting broader audiences.
+- Public GitHub Pages content is public. Do not store private documents or personal secrets in the repository.
+- Before production use, test sign-up confirmation, password sign-in, magic link, OTP, invitation, email change, recovery, reauthentication, sign-out, and RLS boundaries.
 
-This deployment provides the new site shell, home/profile sections, five content areas, public post reading, signed-in publishing, basic search, Supabase Auth flows and an OA entry for authorized editors/admins.
+## Roadmap
 
-The following are separate implementation phases and are not represented as completed: persistent likes/reposts/bookmarks/replies/notifications, full profile editor, private resource upload manager, complete calendar and countdown editor, award/certificate manager, audit-log console, user/role management, moderation and advanced cross-content search.
+- OA visual content editor for profile, dates, awards, and resources.
+- File library backed by private/public Supabase Storage buckets.
+- Better post editing, drafts, categories and pagination.
+- Calendar and countdown detail pages.
+- Full accessibility, keyboard and screen-reader review.
+- PWA install support after the core site is stable.
 
-## License and attribution
+## Copyright
 
-Independent personal project. Third-party libraries retain their own licenses. UL’s Blog is inspired by broad social-feed design patterns, not affiliated with or endorsed by X Corp.
+Copyright © 2026 UL’s Blog. All rights reserved.

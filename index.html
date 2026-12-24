@@ -1,47 +1,135 @@
 <!doctype html>
 <html lang="zh-CN">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#000000">
-<meta name="description" content="UL’s Blog 是一个围绕思想、教育、文化、综合事务与个人图书馆构建的数字空间。记录思考，保存学习，整理生活，让重要的事持续生长。">
-<meta property="og:title" content="UL’s Blog"><meta property="og:description" content="A personal digital space for thoughts, education, culture, affairs and knowledge.">
-<title>UL’s Blog — Personal Digital Space</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='black'/%3E%3Ctext x='50' y='66' font-size='43' text-anchor='middle' fill='white' font-family='Arial' font-weight='bold'%3EUL%3C/text%3E%3C/svg%3E">
-<link rel="stylesheet" href="./assets/site.css">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#000000">
+  <meta name="description" content="UL’s Blog — 一个记录思想、教育、文化、综合事务与知识收藏的个人数字空间。">
+  <meta property="og:title" content="UL’s Blog">
+  <meta property="og:description" content="Thoughts. Learning. Culture. Life.">
+  <meta property="og:type" content="website">
+  <title>UL’s Blog</title>
+  <link rel="icon" href="./assets/ul-mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./assets/site.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0"></script>
+  <script defer src="./assets/site.js"></script>
 </head>
 <body>
-<div id="intro" aria-hidden="true"><div class="intro-mark">UL</div></div>
-<div class="mobile-top"><button id="mobile-menu" aria-label="打开导航">☰</button><a class="brand" href="#home">UL</a><button id="mobile-account" aria-label="账户">◉</button></div>
-<div class="layout">
-<aside class="left-rail">
-<a class="brand brand-large" href="#home" aria-label="UL’s Blog 首页">UL</a>
-<nav id="nav" aria-label="主导航">
-<button class="nav-item active" data-view="home"><b>⌂</b><span>首页</span></button>
-<button class="nav-item" data-view="thoughts"><b>✳</b><span>思想</span></button>
-<button class="nav-item" data-view="education"><b>▤</b><span>教育</span></button>
-<button class="nav-item" data-view="culture"><b>◇</b><span>文化</span></button>
-<button class="nav-item" data-view="affairs"><b>▦</b><span>综合事务</span></button>
-<button class="nav-item" data-view="library"><b>▣</b><span>图书馆</span></button>
-<button class="nav-item" data-view="profile"><b>◎</b><span>个人主页</span></button>
-<button class="nav-item" data-view="oa" id="oa-nav" hidden><b>⌘</b><span>OA 系统</span></button>
-</nav>
-<button class="compose-button" id="open-compose">发布内容</button>
-<div class="account-mini" id="account-mini"><div class="avatar">UL</div><div><strong>UL’s Blog</strong><small>@untholionleen</small></div><button id="account-menu" aria-label="账户菜单">···</button></div>
-</aside>
-<main class="feed">
-<header class="feed-head"><div><h1 id="view-title">首页</h1><p id="view-subtitle">记录思想，收藏生活，持续生长。</p></div><button id="refresh" title="刷新内容" aria-label="刷新">↻</button></header>
-<section class="composer" id="composer" hidden><div class="avatar">UL</div><div class="composer-main"><textarea id="post-body" maxlength="3000" placeholder="此刻有什么新想法？"></textarea><div class="composer-bottom"><select id="post-section" aria-label="发布分类"><option value="thoughts">思想</option><option value="education">教育</option><option value="culture">文化</option><option value="affairs">综合事务</option><option value="library">图书馆</option></select><button id="publish" class="pill-button">发布</button></div></div></section>
-<div id="timeline" aria-live="polite"><div class="empty-state"><div class="empty-mark">UL</div><h2>让想法有迹可循。</h2><p>UL’s Blog 正在开启。这里将成为思想、学习、文化与日常事务的个人数字档案。</p></div></div>
-</main>
-<aside class="right-rail">
-<div class="search-box"><span>⌕</span><input id="search" placeholder="搜索 UL’s Blog" aria-label="搜索"></div>
-<section class="side-card welcome"><span class="eyebrow">WELCOME TO MY SPACE</span><h2>Make room<br>for what matters.</h2><p>一个关于思想、学习、文化与日常的个人数字空间。</p><div class="side-rule"></div><div class="side-meta"><span>EST.</span><strong>UL’s Blog</strong></div></section>
-<section class="side-card"><span class="eyebrow">EXPLORE</span><button class="side-link" data-view="thoughts">思想记录 <span>↗</span></button><button class="side-link" data-view="education">学习档案 <span>↗</span></button><button class="side-link" data-view="culture">文化收藏 <span>↗</span></button><button class="side-link" data-view="affairs">综合事务 <span>↗</span></button><button class="side-link" data-view="library">个人图书馆 <span>↗</span></button></section>
-<section class="side-card account-card"><span class="eyebrow">YOUR ACCOUNT</span><div id="auth-summary">尚未登录</div><button class="outline-button" id="auth-open">登录 / 注册</button><button class="text-button" id="security-open">账户安全设置</button><div id="admin-area" hidden><button class="text-button" id="invite-open">邀请用户</button><button class="text-button" data-view="oa">打开 OA 系统</button></div></section>
-<footer>© <span id="year"></span> UL’s Blog · Built with care.<br>Independent personal project.</footer>
-</aside>
-</div>
-<div class="modal-backdrop" id="modal" hidden><section class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title"><button class="modal-close" id="modal-close" aria-label="关闭">×</button><div id="modal-content"></div></section></div>
-<div class="toast" id="toast" role="status"></div>
-<script type="module" src="./assets/site.js"></script>
-</body></html>
+  <div id="splash" aria-label="UL">
+    <div class="splash-mark">UL</div>
+  </div>
+  <div id="app" class="app-shell is-hidden">
+    <aside class="left-rail">
+      <a class="brand" href="#home" aria-label="UL’s Blog 首页"><span class="brand-mark">UL</span></a>
+      <nav class="primary-nav" aria-label="主导航">
+        <a href="#home" data-view="home" class="nav-link active"><span>首页</span></a>
+        <a href="#thoughts" data-view="thoughts" class="nav-link"><span>思想</span></a>
+        <a href="#education" data-view="education" class="nav-link"><span>教育</span></a>
+        <a href="#culture" data-view="culture" class="nav-link"><span>文化</span></a>
+        <a href="#affairs" data-view="affairs" class="nav-link"><span>综合事务</span></a>
+        <a href="#library" data-view="library" class="nav-link"><span>图书馆</span></a>
+        <a href="#profile" data-view="profile" class="nav-link"><span>关于 UL</span></a>
+        <a href="#oa" data-view="oa" class="nav-link"><span>OA 系统</span></a>
+      </nav>
+      <button class="compose-button" id="compose-open">发布</button>
+      <div class="rail-account" id="rail-account"><span class="avatar">UL</span><span class="account-copy"><b>UL’s Blog</b><small>个人数字空间</small></span><span class="more">···</span></div>
+    </aside>
+
+    <main class="main-column">
+      <header class="topbar">
+        <div class="topbar-title" id="page-title">首页</div>
+        <div class="topbar-actions">
+          <button class="text-control" id="search-toggle">搜索</button>
+          <button class="login-control" id="auth-open">登录 / 注册</button>
+        </div>
+      </header>
+      <form class="search-row hidden" id="search-form">
+        <label class="sr-only" for="search-input">搜索内容</label>
+        <input id="search-input" type="search" placeholder="搜索思想、学习记录与收藏…" autocomplete="off">
+        <button type="submit">搜索</button>
+        <button type="button" id="search-close" class="quiet-button">关闭</button>
+      </form>
+      <section id="timeline" class="timeline" aria-live="polite">
+        <div class="loading-state">正在整理 UL 的空间…</div>
+      </section>
+      <footer class="mobile-footer">UL’s Blog · 记录、整理、持续生长</footer>
+    </main>
+
+    <aside class="right-rail">
+      <form class="search-box" id="side-search-form">
+        <label class="sr-only" for="side-search">搜索</label>
+        <input id="side-search" type="search" placeholder="搜索 UL’s Blog">
+        <button type="submit" aria-label="搜索">搜索</button>
+      </form>
+      <section class="side-card about-card">
+        <div class="side-card-title">关于这个空间</div>
+        <div class="about-brand"><span class="avatar large">UL</span><div><b>UL’s Blog</b><small>@untholionleen</small></div></div>
+        <p>记录思想，保存学习，整理文化，管理日常。让重要的事有序生长。</p>
+        <a href="#profile" data-view="profile" class="plain-link">了解 UL</a>
+      </section>
+      <section class="side-card">
+        <div class="side-card-title">探索五个空间</div>
+        <a class="side-row" href="#thoughts" data-view="thoughts"><span>思想</span><small>观点与思考</small></a>
+        <a class="side-row" href="#education" data-view="education"><span>教育</span><small>课程与成长</small></a>
+        <a class="side-row" href="#culture" data-view="culture"><span>文化</span><small>阅读与创作</small></a>
+        <a class="side-row" href="#affairs" data-view="affairs"><span>综合事务</span><small>项目与日常</small></a>
+        <a class="side-row" href="#library" data-view="library"><span>图书馆</span><small>文献与资料</small></a>
+      </section>
+      <section class="side-card" id="date-card">
+        <div class="side-card-title">重要日期</div>
+        <div id="date-list"><p class="muted">登录后可在 OA 中维护日期。</p></div>
+      </section>
+      <section class="side-card" id="award-card">
+        <div class="side-card-title">荣誉与里程碑</div>
+        <div id="award-list"><p class="muted">记录值得保存的成长印记。</p></div>
+      </section>
+      <div class="side-foot">关于 · 隐私 · 使用说明<br>© 2026 UL’s Blog</div>
+    </aside>
+  </div>
+
+  <dialog id="auth-dialog" class="modal">
+    <form method="dialog" class="modal-head"><div><span class="eyebrow">ACCOUNT</span><h2>账户与安全</h2></div><button class="close-button" aria-label="关闭">×</button></form>
+    <div class="modal-tabs" id="auth-tabs">
+      <button data-auth-tab="signin" class="selected">登录</button><button data-auth-tab="signup">注册</button><button data-auth-tab="magic">邮件登录</button><button data-auth-tab="reset">重置密码</button>
+    </div>
+    <form id="auth-form" class="modal-form">
+      <label>邮箱<input id="auth-email" type="email" autocomplete="email" required placeholder="name@example.com"></label>
+      <label id="password-label">密码<input id="auth-password" type="password" minlength="8" autocomplete="current-password" placeholder="至少 8 位"></label>
+      <label id="otp-label" class="hidden">邮件验证码<input id="auth-otp" inputmode="numeric" autocomplete="one-time-code" placeholder="输入邮件中的验证码"></label>
+      <div class="form-note" id="auth-note">登录后可以发布内容、管理个人资料。</div>
+      <button class="primary-submit" type="submit" id="auth-submit">登录</button>
+    </form>
+    <div class="modal-bottom" id="auth-status" aria-live="polite"></div>
+  </dialog>
+
+  <dialog id="compose-dialog" class="modal">
+    <form method="dialog" class="modal-head"><div><span class="eyebrow">NEW POST</span><h2>写下新的记录</h2></div><button class="close-button" aria-label="关闭">×</button></form>
+    <form id="compose-form" class="modal-form">
+      <label>发布到<select id="post-section"><option value="thoughts">思想</option><option value="education">教育</option><option value="culture">文化</option><option value="affairs">综合事务</option><option value="library">图书馆</option></select></label>
+      <label>标题<input id="post-title" maxlength="160" placeholder="给这条记录一个标题（可选）"></label>
+      <label>正文<textarea id="post-body" rows="7" maxlength="3000" required placeholder="此刻在想什么？"></textarea></label>
+      <div class="form-note">发布内容将保存至 Supabase；请勿在公开记录中填写密码、证件号等敏感信息。</div>
+      <button class="primary-submit" type="submit">发布记录</button>
+    </form>
+  </dialog>
+
+  <dialog id="settings-dialog" class="modal">
+    <form method="dialog" class="modal-head"><div><span class="eyebrow">SECURITY</span><h2>账户安全设置</h2></div><button class="close-button" aria-label="关闭">×</button></form>
+    <div class="security-list">
+      <form id="change-email-form" class="modal-form"><h3>更换邮箱</h3><label>新邮箱<input type="email" id="new-email" required></label><button class="outline-submit">发送邮箱变更验证</button></form>
+      <form id="reauth-form" class="modal-form"><h3>身份重新验证</h3><p class="form-note">进行敏感操作前，向当前邮箱发送一次性验证码。</p><button class="outline-submit">发送验证验证码</button></form>
+      <form id="change-password-form" class="modal-form"><h3>修改密码</h3><label>新密码<input type="password" id="new-password" minlength="8" required></label><label>重新输入<input type="password" id="new-password-confirm" minlength="8" required></label><button class="outline-submit">验证后更新密码</button></form>
+      <button id="signout-button" class="danger-submit">退出登录</button>
+    </div>
+    <div class="modal-bottom" id="security-status" aria-live="polite"></div>
+  </dialog>
+
+  <dialog id="invite-dialog" class="modal">
+    <form method="dialog" class="modal-head"><div><span class="eyebrow">ADMINISTRATION</span><h2>邀请成员</h2></div><button class="close-button" aria-label="关闭">×</button></form>
+    <form id="invite-form" class="modal-form"><label>受邀邮箱<input id="invite-email" type="email" required></label><button class="primary-submit">发送邀请</button><p class="form-note">邀请邮件由 Supabase Auth 发出，邀请链接只会跳转到本站允许的地址。</p></form>
+    <div class="modal-bottom" id="invite-status"></div>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
