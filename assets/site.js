@@ -30,27 +30,22 @@ async function fetchPosts(){
  const {data,error}=await db.from('posts').select(columns)
   .eq('visibility','public').eq('status','published')
   .order('published_at',{ascending:false,nullsFirst:false})
-  .order('created_at',{ascending:false}).limit(120);
+  .order('created_at',{ascending:false}).limit(80)
+  .abortSignal(AbortSignal.timeout(6500));
  if(error)throw error;
- posts=data||[];
- lastContentSync=Date.now();
- return posts;
+ posts=data||[];lastContentSync=Date.now();return posts;
 }
 async function refreshSiteContent({notify=false,keepView=true}={}){
  const before=currentView;
- try{
-  await fetchPosts();
-  await loadSideData();
-  if(keepView)currentView=before;
-  await render();
-  if(notify)say('内容已从数据库同步到最新版本');
-  return true;
- }catch(error){
-  console.error('UL Blog content refresh failed:',error);
-  if(notify)say('刷新失败：'+(error.message||'请检查网络后重试'));
-  return false;
- }
+ const results=await Promise.allSettled([fetchPosts(),loadSideData()]);
+ if(keepView)currentView=before;
+ await render();
+ const failed=results.filter(x=>x.status==='rejected');
+ if(failed.length)console.warn('Some UL Blog data sources did not respond:',failed.map(x=>x.reason));
+ if(notify)say(failed.length?'部分内容暂时无法同步，主页仍可使用':'内容已同步');
+ return failed.length===0;
 }
+
 function subscribeContentChanges(){
  if(!db||contentChannel)return;
  try{
@@ -91,7 +86,7 @@ function downloadsMarkup(){
  const cards=groups.map(x=>'<a href="#library" data-view="library"><b>'+x[0]+'</b><small>'+x[1]+'</small></a>').join('');
  return '<header class="feed-header"><h1>下载中心</h1><p>集中整理常用办公软件、科研工具与个人授权分享资源。</p></header><section class="content-block"><h2>资源使用原则</h2><p>仅发布官方安装包、可信镜像或明确获得再分发授权的资源。每项资源应标注来源、版本、平台、文件大小、校验值、许可和核验日期。</p><p class="muted">暂无公开资源。</p></section><div class="section-links">'+cards+'</div><section class="content-block"><h2>版权与安全</h2><p>不提供未经授权的商业软件、游戏本体、付费数据库镜像或绕过版权保护的下载。下载文件上线前应完成来源核验、恶意软件扫描与 SHA-256 校验。</p></section>';
 }
-async function render(){const timeline=$('#timeline');if(!db){timeline.innerHTML='<div class="empty-state">Supabase SDK 暂时不可用，请刷新页面。</div>';return}
+async function render(){const timeline=$('#timeline');if(!db){timeline.innerHTML=currentView==='home'?homeMarkup():'<div class="empty-state"><h2>此页面暂时无法连接</h2><p>主页仍可浏览；账户、发布和实时数据服务暂不可用。</p></div>';return}
 if(currentView.startsWith('media-')){await renderSharedMedia(currentView.slice(6));}
 else if(currentView.startsWith('post-')){await renderSharedPost(currentView.slice(5));}
 else if(currentView==='home'){timeline.innerHTML=homeMarkup();}
@@ -406,45 +401,53 @@ function wireHomepageManager(){
 function socialAdminListMarkup(){return socialLinks.map((x,i)=>'<div class="social-admin-row"><div class="social-admin-identity">'+(x.icon_url?'<img src="'+escapeHTML(x.icon_url)+'" alt="">':'<span class="social-initial">'+escapeHTML((x.name||x.platform||'U').slice(0,1))+'</span>')+'<div><b>'+escapeHTML(x.name||x.platform)+'</b><small>'+escapeHTML(x.url||'')+'</small></div></div><span class="social-state">'+(x.is_public===false?'仅后台':'首页公开')+'</span><div class="social-row-actions"><button type="button" data-social-edit="'+i+'">编辑</button><button type="button" data-social-delete="'+i+'">删除</button></div></div>').join('')||'<p class="muted">还没有社交账号。点击“添加账号”开始配置。</p>';}
 async function saveSocialLinks(){const {error}=await db.from('site_settings').upsert({key:'social_links',value:socialLinks,updated_at:new Date().toISOString()},{onConflict:'key'});if(error)throw error;await loadSideData();say('社交账号已保存');render();}
 function wireSocialManager(){const form=$('#social-form');if(!form)return;const iconFile=$('#social-icon-file');if(iconFile)iconFile.onchange=async()=>{const file=iconFile.files?.[0];if(!file)return;if(!currentUser||!['owner','admin'].includes(currentRole)){say('只有 Owner / Admin 可以上传图标。');return;}if(file.size>2*1024*1024||!['image/png','image/jpeg','image/webp','image/avif'].includes(file.type)){say('图标须为 PNG、JPG、WebP 或 SVG，且不超过 2 MB。');iconFile.value='';return;}try{const ext=file.name.split('.').pop().toLowerCase().replace(/[^a-z0-9]/g,'')||'png';const path=currentUser.id+'/social/'+Date.now()+'.'+ext;const {error}=await db.storage.from('banners').upload(path,file,{upsert:true,contentType:file.type,cacheControl:'3600'});if(error)throw error;$('#social-icon').value=db.storage.from('banners').getPublicUrl(path).data.publicUrl;say('平台图标已上传');}catch(err){say('图标上传失败：'+err.message);}finally{iconFile.value='';}};$('#social-add').onclick=()=>{form.classList.remove('hidden');$('#social-index').value='';$('#social-platform').value='github';$('#social-name').value='';$('#social-url').value='';$('#social-icon').value='';$('#social-order').value='10';$('#social-public').checked=true;};$('#social-cancel').onclick=()=>form.classList.add('hidden');document.querySelectorAll('[data-social-edit]').forEach(b=>b.onclick=()=>{const x=socialLinks[Number(b.dataset.socialEdit)];if(!x)return;form.classList.remove('hidden');$('#social-index').value=b.dataset.socialEdit;$('#social-platform').value=x.platform||'github';$('#social-name').value=x.name||'';$('#social-url').value=x.url||'';$('#social-icon').value=x.icon_url||'';$('#social-order').value=x.sort_order??10;$('#social-public').checked=x.is_public!==false;});document.querySelectorAll('[data-social-delete]').forEach(b=>b.onclick=async()=>{const i=Number(b.dataset.socialDelete);if(!Number.isInteger(i)||!socialLinks[i])return;if(!confirm('确定删除这个社交账号吗？'))return;socialLinks.splice(i,1);try{await saveSocialLinks();}catch(e){say('保存失败：'+e.message);}});form.onsubmit=async e=>{e.preventDefault();const i=$('#social-index').value;const item={platform:$('#social-platform').value,name:$('#social-name').value.trim(),url:$('#social-url').value.trim(),icon_url:$('#social-icon').value.trim(),sort_order:Number($('#social-order').value)||0,is_public:$('#social-public').checked};try{const target=new URL(item.url);if(target.protocol!=='https:')throw new Error('社交主页链接必须使用 HTTPS 地址。');if(item.icon_url&&new URL(item.icon_url).protocol!=='https:')throw new Error('图标图片地址必须使用 HTTPS 地址。');if(i==='')socialLinks.push(item);else socialLinks[Number(i)]=item;await saveSocialLinks();}catch(err){say('保存失败：'+err.message);}};}
-function wireButtons(){document.querySelectorAll('[data-view]').forEach(a=>a.onclick=e=>{e.preventDefault();setView(a.dataset.view)});document.querySelectorAll('[data-share]').forEach(b=>b.onclick=async()=>{const post=posts.find(x=>x.id===b.dataset.share);await shareLink(post?.title||'UL’s Blog',shareEndpoint('post',{id:b.dataset.share}));});document.querySelectorAll('[data-share-url]').forEach(b=>b.onclick=()=>shareLink(b.dataset.shareTitle||siteBrand.name,b.dataset.shareUrl));$('#home-login')?.addEventListener('click',()=>open('#auth-dialog'));$('#oa-login')?.addEventListener('click',()=>open('#auth-dialog'));$('#oa-compose')?.addEventListener('click',()=>open('#compose-dialog'));$('#oa-security')?.addEventListener('click',()=>open('#settings-dialog'));$('#oa-invite')?.addEventListener('click',()=>open('#invite-dialog'));if($('#content-refresh'))$('#content-refresh').onclick=()=>refreshSiteContent({notify:true});if($('#share-site'))$('#share-site').onclick=()=>shareLink(siteBrand.name,CONFIG.siteUrl+'#home');wireHomepageManager();wireSitePageManager();wireBrandManager();wireMediaManager();const preview=$('#home-photo-preview');if(preview)preview.innerHTML=homePhotoUrl?'<img src="'+escapeHTML(homePhotoUrl)+'" alt="当前首页照片">':'<span>尚未上传首页照片</span>';const photoInput=$('#home-photo-upload');if(photoInput)photoInput.onchange=async()=>{const file=photoInput.files?.[0];if(!file)return;if(!currentUser||!['owner','admin'].includes(currentRole)){say('只有 Owner / Admin 可以管理首页照片。');return;}if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>5*1024*1024){say('请选择 JPG、PNG 或 WebP 图片，且不超过 5 MB。');photoInput.value='';return;}try{const ext=file.type==='image/jpeg'?'jpg':file.type.split('/')[1];const path=currentUser.id+'/homepage/family-'+Date.now()+'.'+ext;const {error:uploadError}=await db.storage.from('banners').upload(path,file,{upsert:true,contentType:file.type,cacheControl:'3600'});if(uploadError)throw uploadError;const {data:urlData}=db.storage.from('banners').getPublicUrl(path);const {error:saveError}=await db.from('site_settings').upsert({key:'home_photo_url',value:urlData.publicUrl,updated_at:new Date().toISOString()},{onConflict:'key'});if(saveError)throw saveError;homePhotoUrl=urlData.publicUrl;say('首页照片已更新并公开展示');await render();}catch(err){say('照片上传失败：'+err.message);}finally{photoInput.value='';}};wireSocialManager();}
+function wireButtons(){document.querySelectorAll('[data-view]').forEach(a=>a.onclick=e=>{e.preventDefault();setView(a.dataset.view)});document.querySelectorAll('[data-share]').forEach(b=>b.onclick=async()=>{const post=posts.find(x=>x.id===b.dataset.share);await shareLink(post?.title||'UL’s Blog',shareEndpoint('post',{id:b.dataset.share}));});document.querySelectorAll('[data-share-url]').forEach(b=>b.onclick=()=>shareLink(b.dataset.shareTitle||siteBrand.name,b.dataset.shareUrl));$('#home-login')?.addEventListener('click',()=>open('#auth-dialog'));$('#oa-login')?.addEventListener('click',()=>open('#auth-dialog'));$('#oa-compose')?.addEventListener('click',()=>open('#compose-dialog'));$('#oa-security')?.addEventListener('click',()=>open('#settings-dialog'));$('#oa-invite')?.addEventListener('click',()=>open('#invite-dialog'));if($('#share-site'))$('#share-site').onclick=()=>shareLink(siteBrand.name,CONFIG.siteUrl+'#home');wireHomepageManager();wireSitePageManager();wireBrandManager();wireMediaManager();const preview=$('#home-photo-preview');if(preview)preview.innerHTML=homePhotoUrl?'<img src="'+escapeHTML(homePhotoUrl)+'" alt="当前首页照片">':'<span>尚未上传首页照片</span>';const photoInput=$('#home-photo-upload');if(photoInput)photoInput.onchange=async()=>{const file=photoInput.files?.[0];if(!file)return;if(!currentUser||!['owner','admin'].includes(currentRole)){say('只有 Owner / Admin 可以管理首页照片。');return;}if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>5*1024*1024){say('请选择 JPG、PNG 或 WebP 图片，且不超过 5 MB。');photoInput.value='';return;}try{const ext=file.type==='image/jpeg'?'jpg':file.type.split('/')[1];const path=currentUser.id+'/homepage/family-'+Date.now()+'.'+ext;const {error:uploadError}=await db.storage.from('banners').upload(path,file,{upsert:true,contentType:file.type,cacheControl:'3600'});if(uploadError)throw uploadError;const {data:urlData}=db.storage.from('banners').getPublicUrl(path);const {error:saveError}=await db.from('site_settings').upsert({key:'home_photo_url',value:urlData.publicUrl,updated_at:new Date().toISOString()},{onConflict:'key'});if(saveError)throw saveError;homePhotoUrl=urlData.publicUrl;say('首页照片已更新并公开展示');await render();}catch(err){say('照片上传失败：'+err.message);}finally{photoInput.value='';}};wireSocialManager();}
 async function loadSideData(){
  if(!db)return;
- const {data:photoSetting,error:photoError}=await db.from('site_settings').select('value').eq('key','home_photo_url').maybeSingle();if(photoError)console.warn(photoError);
- homePhotoUrl=typeof photoSetting?.value==='string'?photoSetting.value:'';
- const {data:socialSetting,error:socialError}=await db.from('site_settings').select('value').eq('key','social_links').maybeSingle();if(socialError)console.warn(socialError);
- if(Array.isArray(socialSetting?.value))socialLinks=socialSetting.value;
- const footer=$('#footer-socials');if(footer)footer.innerHTML=socialLinks.filter(x=>x.is_public&&/^https:\/\//i.test(x.url||'')).sort((a,b)=>(a.sort_order||0)-(b.sort_order||0)).map(x=>'<a href="'+escapeHTML(x.url)+'" target="_blank" rel="noopener noreferrer">'+escapeHTML(x.name||x.platform)+'</a>').join(' · ');
- const {data:pages,error:pagesError}=await db.from('site_pages').select('id,parent_id,slug,title,summary,page_type,external_url,icon_url,cover_url,blocks,sort_order,show_in_nav,is_public,status,deleted_at,created_by,updated_by,created_at,updated_at,seo_title,seo_description').is('deleted_at',null).order('sort_order').order('created_at',{ascending:false}).limit(500);
- if(pagesError)throw pagesError;
- sitePages=(pages||[]).filter(p=>p.status!=='archived'&&!p.deleted_at);
- const postSection=$('#post-section');
- if(postSection){
-  const keep=postSection.value;
-  const base=[['education','教育'],['culture','文化'],['affairs','综合事务'],['library','图书馆']];
-  const dynamic=sitePages.filter(page=>page.is_public&&page.status==='published').map(page=>[page.slug,(page.parent_id?'　└ ':'')+page.title]);
-  const merged=new Map([...base,...dynamic]);postSection.innerHTML=[...merged.entries()].map(([value,label])=>'<option value="'+escapeHTML(value)+'">'+escapeHTML(label)+'</option>').join('');
-  if([...merged.keys()].includes(keep))postSection.value=keep;
+ const timed=()=>AbortSignal.timeout(6500);
+ const read=async(query,label)=>{try{const {data,error}=await query.abortSignal(timed());if(error)throw error;return data;}catch(error){console.warn('UL Blog '+label+' unavailable:',error);return null;}};
+ const [photo,social,allPages,brand,profile,dates,awards]=await Promise.all([
+  read(db.from('site_settings').select('value').eq('key','home_photo_url').maybeSingle(),'homepage photo'),
+  read(db.from('site_settings').select('value').eq('key','social_links').maybeSingle(),'social links'),
+  read(db.from('site_pages').select('id,parent_id,slug,title,summary,page_type,external_url,icon_url,cover_url,blocks,sort_order,show_in_nav,is_public,status,deleted_at,created_by,updated_by,created_at,updated_at,seo_title,seo_description').is('deleted_at',null).order('sort_order').order('created_at',{ascending:false}).limit(250),'pages'),
+  read(db.from('site_settings').select('value').eq('key','site_brand').maybeSingle(),'brand'),
+  read(db.from('site_settings').select('value').eq('key','home_profile').maybeSingle(),'profile'),
+  read(db.from('important_dates').select('id,owner_id,title,event_date,description,is_public,created_at').order('event_date').limit(60),'important dates'),
+  read(db.from('awards').select('id,owner_id,title,issuer,awarded_on,image_path,description,is_public,created_at').order('awarded_on',{ascending:false}).limit(60),'awards')
+ ]);
+ if(typeof photo?.value==='string')homePhotoUrl=photo.value;
+ if(Array.isArray(social?.value))socialLinks=social.value;
+ const footer=$('#footer-socials');
+ if(footer)footer.innerHTML=socialLinks.filter(x=>x.is_public&&/^https:\/\//i.test(x.url||'')).sort((a,b)=>(a.sort_order||0)-(b.sort_order||0)).map(x=>'<a href="'+escapeHTML(x.url)+'" target="_blank" rel="noopener noreferrer">'+escapeHTML(x.name||x.platform)+'</a>').join(' · ');
+ if(Array.isArray(allPages)){
+  sitePages=allPages.filter(p=>p.status!=='archived'&&!p.deleted_at);
+  const select=$('#post-section');
+  if(select){const keep=select.value,base=[['education','教育'],['culture','文化'],['affairs','综合事务'],['library','图书馆']],dynamic=sitePages.filter(p=>p.is_public&&p.status==='published').map(p=>[p.slug,(p.parent_id?'　└ ':'')+p.title]),merged=new Map([...base,...dynamic]);select.innerHTML=[...merged.entries()].map(([v,l])=>'<option value="'+escapeHTML(v)+'">'+escapeHTML(l)+'</option>').join('');if(merged.has(keep))select.value=keep;}
+  const nav=$('.primary-nav');
+  if(nav){nav.querySelectorAll('[data-dynamic-page]').forEach(n=>n.remove());sitePages.filter(p=>p.show_in_nav&&p.is_public&&!p.parent_id&&p.status==='published').forEach(p=>{const link=document.createElement('a');link.href='#'+p.slug;link.dataset.view=p.slug;link.dataset.dynamicPage='1';link.className='nav-link';link.title=p.title;link.setAttribute('aria-label',p.title);const glyph=p.icon_url&&/^https:\/\//i.test(p.icon_url)?'<img src="'+escapeHTML(p.icon_url)+'" alt="">':'<span class="dynamic-nav-glyph">'+escapeHTML((p.title||'•').slice(0,1))+'</span>';link.innerHTML='<span class="nav-icon">'+glyph+'</span><span class="nav-label">'+escapeHTML(p.title)+'</span>';nav.appendChild(link);});}
  }
-
- trashedPages=[];if(currentUser&&['owner','admin'].includes(currentRole)){const {data:trash,error:trashError}=await db.from('site_pages').select('id,slug,title,deleted_at,page_type').not('deleted_at','is',null).order('deleted_at',{ascending:false}).limit(200);if(trashError)console.warn(trashError);trashedPages=trash||[];}
- const {data:brandSetting,error:brandError}=await db.from('site_settings').select('value').eq('key','site_brand').maybeSingle();if(brandError)console.warn(brandError);
- if(brandSetting?.value&&typeof brandSetting.value==='object')siteBrand={...siteBrand,...brandSetting.value};
- document.title=siteBrand.name||'UL’s Blog';$('#rail-account .account-copy b').textContent=currentUser?.email||siteBrand.name||'UL’s Blog';const siteDescription=siteBrand.description||'个人综合数字门户，记录学习、文化、项目与知识资源。';document.querySelector('meta[name="description"]')?.setAttribute('content',siteDescription);document.querySelector('meta[property="og:title"]')?.setAttribute('content',siteBrand.name||'UL’s Blog');document.querySelector('meta[property="og:description"]')?.setAttribute('content',siteDescription);if(siteBrand.logoUrl)document.querySelector('meta[property="og:image"]')?.setAttribute('content',siteBrand.logoUrl);
- document.documentElement.style.setProperty('--splash-scale',String(Math.min(4,Math.max(1,Number(siteBrand.splashScale)||2))));
- document.documentElement.style.setProperty('--splash-duration',(Math.min(5,Math.max(1,Number(siteBrand.splashDuration)||2)))+'s');
- const currentPageRecord=sitePages.find(p=>p.slug===currentView&&p.is_public);
- $('#page-title').textContent=names[currentView]||currentPageRecord?.title||(currentView.startsWith('media-')?'分享资源':currentView.startsWith('post-')?'分享记录':'首页');
- const nav=$('.primary-nav');if(nav){nav.querySelectorAll('[data-dynamic-page]').forEach(node=>node.remove());sitePages.filter(p=>p.show_in_nav&&p.is_public&&!p.parent_id&&p.status!=='archived').forEach(p=>{const link=document.createElement('a');link.href='#'+p.slug;link.dataset.view=p.slug;link.dataset.dynamicPage='1';link.className='nav-link';link.title=p.title;link.setAttribute('aria-label',p.title);const glyph=p.icon_url&&/^https:\/\//i.test(p.icon_url)?'<img src="'+escapeHTML(p.icon_url)+'" alt="">':'<span class="dynamic-nav-glyph">'+escapeHTML((p.title||'•').slice(0,1))+'</span>';link.innerHTML='<span class="nav-icon">'+glyph+'</span><span class="nav-label">'+escapeHTML(p.title)+'</span>';nav.appendChild(link);});}
- document.querySelectorAll('.brand-mark,.splash-mark,.empty-mark').forEach(img=>{if(siteBrand.logoUrl)img.src=siteBrand.logoUrl;});
- const {data:profileSetting,error:profileError}=await db.from('site_settings').select('value').eq('key','home_profile').maybeSingle();if(profileError)console.warn(profileError);
- if(profileSetting?.value&&typeof profileSetting.value==='object')homeProfile={...homeProfile,...profileSetting.value};
- const {data:dates,error:datesError}=await db.from('important_dates').select('id,owner_id,title,event_date,description,is_public,created_at').order('event_date').limit(100);if(datesError)console.warn(datesError);
- adminDates=dates||[];publicDates=adminDates.filter(d=>d.is_public===true);
- $('#date-list').innerHTML=publicDates.slice(0,4).map(d=>'<div class="mini-record"><div><b>'+escapeHTML(d.title)+'</b><small>'+escapeHTML(d.description||'')+'</small></div><time>'+dateText(d.event_date)+'</time></div>').join('')||'<p class="muted">重要日期尚未添加。</p>';
- const {data:awards,error:awardsError}=await db.from('awards').select('id,owner_id,title,issuer,awarded_on,image_path,description,is_public,created_at').order('awarded_on',{ascending:false}).limit(100);if(awardsError)console.warn(awardsError);
- adminAwards=awards||[];publicAwards=adminAwards.filter(a=>a.is_public===true);
- $('#award-list').innerHTML=publicAwards.slice(0,4).map(a=>'<div class="mini-record"><div><b>'+escapeHTML(a.title)+'</b><small>'+escapeHTML(a.issuer||'')+'</small></div><time>'+dateText(a.awarded_on)+'</time></div>').join('')||'<p class="muted">荣誉记录将在这里展示。</p>';
+ if(brand?.value&&typeof brand.value==='object'){
+  siteBrand={...siteBrand,...brand.value};document.title=siteBrand.name||'UL’s Blog';
+  const desc=siteBrand.description||'个人综合数字门户，记录学习、文化、项目与知识资源。';
+  document.querySelector('meta[name="description"]')?.setAttribute('content',desc);
+  document.querySelector('meta[property="og:title"]')?.setAttribute('content',siteBrand.name||'UL’s Blog');
+  document.querySelector('meta[property="og:description"]')?.setAttribute('content',desc);
+  if(siteBrand.logoUrl)document.querySelector('meta[property="og:image"]')?.setAttribute('content',siteBrand.logoUrl);
+  document.documentElement.style.setProperty('--splash-scale',String(Math.min(4,Math.max(1,Number(siteBrand.splashScale)||2))));
+  document.documentElement.style.setProperty('--splash-duration',Math.min(5,Math.max(1,Number(siteBrand.splashDuration)||2))+'s');
+  document.querySelectorAll('.brand-mark,.splash-mark,.empty-mark').forEach(img=>{if(siteBrand.logoUrl)img.src=siteBrand.logoUrl;});
+ }
+ if(profile?.value&&typeof profile.value==='object')homeProfile={...homeProfile,...profile.value};
+ if(Array.isArray(dates)){adminDates=dates;publicDates=dates.filter(d=>d.is_public===true);$('#date-list').innerHTML=publicDates.slice(0,4).map(d=>'<div class="mini-record"><div><b>'+escapeHTML(d.title)+'</b><small>'+escapeHTML(d.description||'')+'</small></div><time>'+dateText(d.event_date)+'</time></div>').join('')||'<p class="muted">重要日期尚未添加。</p>';}
+ if(Array.isArray(awards)){adminAwards=awards;publicAwards=awards.filter(a=>a.is_public===true);$('#award-list').innerHTML=publicAwards.slice(0,4).map(a=>'<div class="mini-record"><div><b>'+escapeHTML(a.title)+'</b><small>'+escapeHTML(a.issuer||'')+'</small></div><time>'+dateText(a.awarded_on)+'</time></div>').join('')||'<p class="muted">荣誉记录将在这里展示。</p>';}
+ if(currentUser&&['owner','admin'].includes(currentRole)){
+  const trash=await read(db.from('site_pages').select('id,slug,title,deleted_at,page_type').not('deleted_at','is',null).order('deleted_at',{ascending:false}).limit(100),'page recycle bin');
+  if(Array.isArray(trash))trashedPages=trash;
+ }
+ const current=sitePages.find(p=>p.slug===currentView&&p.is_public);
+ $('#page-title').textContent=names[currentView]||current?.title||(currentView.startsWith('media-')?'分享资源':currentView.startsWith('post-')?'分享记录':'首页');
 }
+
 function setAuthTab(tab){
  authTab=tab;magicSent=false;$('#auth-otp').value='';
  document.querySelectorAll('[data-auth-tab]').forEach(b=>b.classList.toggle('selected',b.dataset.authTab===tab));
@@ -491,24 +494,31 @@ function startSplashAnimation(){
  const duration=Math.min(5,Math.max(1,Number(siteBrand.splashDuration)||2))*1000;
  setTimeout(()=>$('#app').classList.remove('is-hidden'),duration+180);
 }
+let sessionRefreshInFlight=false;
 async function refreshSession(){
- if(!db)return;
- const {data}=await db.auth.getSession();currentUser=data.session?.user||null;currentRole='guest';
- if(currentUser){
-  const {data:role,error}=await db.from('site_roles').select('role').eq('user_id',currentUser.id).maybeSingle();
-  if(error)console.warn('Role lookup failed:',error);
-  currentRole=role?.role||'member';
- }
- $('#auth-open').textContent=currentUser?'账户设置':'登录 / 注册';$('#admin-open').hidden=!(currentUser&&['owner','admin'].includes(currentRole));
- $('#rail-account .account-copy b').textContent=currentUser?.email||siteBrand.name||'UL’s Blog';$('#rail-account .account-copy small').textContent=currentUser?'已登录':'个人数字空间';
- await fetchPosts();await loadSideData();startSplashAnimation();
- const hash=decodeURIComponent(location.hash.replace(/^#/,''));
- if(hash==='profile'||hash==='thoughts'){history.replaceState({},document.title,location.pathname+'#home');currentView='home';}
- else if(hash.startsWith('media-')||hash.startsWith('post-'))currentView=hash;
- else if(names[hash]||sitePages.some(p=>p.slug===hash&&p.is_public&&p.status!=='archived'))currentView=hash;
+ if(!db||sessionRefreshInFlight)return;
+ sessionRefreshInFlight=true;
+ try{
+  const sessionResult=await Promise.race([db.auth.getSession(),new Promise((_,reject)=>setTimeout(()=>reject(new Error('账户状态查询超时')),5000))]);
+  currentUser=sessionResult.data?.session?.user||null;currentRole='guest';
+  if(currentUser){
+   try{const {data:role,error}=await db.from('site_roles').select('role').eq('user_id',currentUser.id).maybeSingle().abortSignal(AbortSignal.timeout(5000));if(error)throw error;currentRole=role?.role||'member';}
+   catch(error){console.warn('Role lookup deferred:',error);currentRole='member';}
+  }
+  $('#auth-open').textContent=currentUser?'账户设置':'登录 / 注册';
+  $('#admin-open').hidden=!(currentUser&&['owner','admin'].includes(currentRole));
+  $('#rail-account .account-copy b').textContent=currentUser?.email||siteBrand.name||'UL’s Blog';
+  $('#rail-account .account-copy small').textContent=currentUser?'已登录':'个人数字空间';
+ }catch(error){console.warn('Session lookup deferred:',error);}
+ finally{sessionRefreshInFlight=false;}
+ const hash=decodeURIComponent(location.hash.replace(/^#/,''));if(hash==='profile'||hash==='thoughts'){history.replaceState({},document.title,location.pathname+'#home');currentView='home';}else if(hash.startsWith('media-')||hash.startsWith('post-'))currentView=hash;else if(names[hash])currentView=hash;
+ startSplashAnimation();
+ const results=await Promise.allSettled([fetchPosts(),loadSideData()]);
+ if(results.some(x=>x.status==='rejected'))console.warn('Some initial data sources were unavailable.');
  await render();subscribeContentChanges();
  if(currentUser&&new URLSearchParams(location.search).get('flow')==='recovery'&&!recoveryDialogOpened){recoveryDialogOpened=true;setTimeout(()=>open('#reset-complete-dialog'),120);}
 }
+
 async function reauth(){
  if(!currentUser)throw new Error('请先登录。');
  const {error}=await db.auth.reauthenticate();if(error)throw error;
@@ -599,7 +609,7 @@ async function recoverySubmit(e){
  }catch(err){$('#recovery-status').textContent=err.message||'密码更新失败。';}
 }
 function init(){
- const splash=$('#splash');splash.addEventListener('animationend',()=>$('#app').classList.remove('is-hidden'),{once:true});setTimeout(()=>{if(!splashHasStarted)startSplashAnimation();},1200);
+ const splash=$('#splash');splash.addEventListener('animationend',()=>$('#app').classList.remove('is-hidden'),{once:true});startSplashAnimation();render();
  document.querySelectorAll('[data-auth-tab]').forEach(b=>b.onclick=()=>setAuthTab(b.dataset.authTab));
  $('#auth-open').onclick=()=>currentUser?open('#settings-dialog'):open('#auth-dialog');$('#admin-open').onclick=()=>setView('oa');
  $('#auth-form').onsubmit=authSubmit;$('#compose-open').onclick=()=>currentUser?open('#compose-dialog'):open('#auth-dialog');
