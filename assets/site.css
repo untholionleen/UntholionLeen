@@ -296,3 +296,20 @@ p,.post-body,.home-profile-copy,.feed-header,.content-block{overflow-wrap:break-
 .post-detail-content .post-attachments{margin-top:28px}
 .page-post-feed .post{padding-left:0;padding-right:0}
 @media(max-width:600px){.post-detail-header{padding:22px 15px 18px}.post-detail-content{padding:20px 15px}.post-detail-content .post-body{font-size:15px}}
+
+
+/* Publishing, directory cards and standalone article affordances */
+.post-clickable{cursor:pointer;transition:background .16s ease}
+.post-clickable:hover{background:#080808}
+.post-clickable:focus-within{outline:1px solid #51565a;outline-offset:-1px}
+.post-excerpt{font-size:15px;line-height:1.75;color:#d4d7da;white-space:pre-wrap;overflow-wrap:anywhere}
+.post-media-count{display:inline-block;margin-top:8px;color:#858b91;font-size:12px}
+.post-detail-header{border-bottom:1px solid #252525}
+.post-detail-content .post-body{overflow-wrap:anywhere}
+.download-category-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.download-category-card{min-width:0;min-height:112px;padding:16px;display:flex;flex-direction:column;gap:7px;border:1px solid #2b2f33;border-radius:14px;background:#08090a;transition:border-color .16s,background .16s,transform .16s}
+.download-category-card:hover{border-color:#60666c;background:#111315;transform:translateY(-2px)}
+.download-category-card b{font-size:16px;color:#f5f7f8}
+.download-category-card small{font-size:12px;color:#8b9298;line-height:1.6}
+.download-category-card span{margin-top:auto;font-size:12px;color:#c7cdd2}
+@media(max-width:600px){.download-category-grid{grid-template-columns:1fr}.post-excerpt{font-size:14px}}
