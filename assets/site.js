@@ -409,8 +409,17 @@ function pageSlugPrefix(parentId){
  return ({education:'edu',culture:'culture',affairs:'affairs',downloads:'download',library:'library',thoughts:'thoughts'})[rootSlug]||'page';
 }
 function nextPageSlug(parentId){
- const prefix=pageSlugPrefix(parentId),pattern=new RegExp('^'+prefix+'-(\\d+)
- const parentOptions=sitePages.filter(p=>!p.deleted_at).map(p=>'<option value="'+p.id+'">'+escapeHTML(p.title)+' /'+escapeHTML(p.slug)+'</option>').join('');
+ const prefix=pageSlugPrefix(parentId),marker=prefix+'-';
+ let max=0;
+ sitePages.forEach(p=>{const slug=String(p.slug||'');if(slug.startsWith(marker)){const n=Number(slug.slice(marker.length));if(Number.isInteger(n))max=Math.max(max,n);}});
+ return prefix+'-'+String(max+1).padStart(2,'0');
+}
+function nextPageSortOrder(parentId){
+ const siblings=sitePages.filter(p=>(p.parent_id||null)===(parentId||null)&&!p.deleted_at);
+ const max=siblings.reduce((n,p)=>Math.max(n,Number(p.sort_order)||0),parentId?90:-10);
+ return max+10;
+}
+const parentOptions=sitePages.filter(p=>!p.deleted_at).map(p=>'<option value="'+p.id+'">'+escapeHTML(p.title)+' /'+escapeHTML(p.slug)+'</option>').join('');
  return `<div class="page-manager-shell">
   <div class="page-manager-toolbar">
    <input id="page-search" type="search" placeholder="搜索标题、路径或简介">
