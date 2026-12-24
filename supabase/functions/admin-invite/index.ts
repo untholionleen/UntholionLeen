@@ -11,7 +11,7 @@ Deno.serve(async (req) => {
   const { data: { user }, error: userError } = await caller.auth.getUser();
   if (userError || !user || user.app_metadata?.role !== 'admin') return Response.json({ error: 'Forbidden' }, { status: 403 });
   const { email, redirectTo } = await req.json();
-  if (typeof email !== 'string' || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) return Response.json({ error: 'Valid email required' }, { status: 400 });
+  if (typeof email !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return Response.json({ error: 'Valid email required' }, { status: 400 });
   const admin = createClient(url, secret, { auth: { autoRefreshToken: false, persistSession: false } });
   const { data, error } = await admin.auth.admin.inviteUserByEmail(email, { redirectTo: typeof redirectTo === 'string' ? redirectTo : undefined });
   if (error) return Response.json({ error: error.message }, { status: 400 });
