@@ -5,7 +5,7 @@ const {createClient}=window.supabase||{};
 const db=createClient?createClient(CONFIG.url,CONFIG.key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}}):null;
 const $=s=>document.querySelector(s);
 const names={home:'首页',education:'教育',culture:'文化',affairs:'综合事务',library:'图书馆',oa:'管理后台',downloads:'下载中心'};
-let sitePages=[],siteBrand={name:'UL’s Blog',logoUrl:'',splashScale:2},currentPage=null;let currentView='home',currentUser=null,currentRole='guest',posts=[],publicDates=[],publicAwards=[],adminDates=[],adminAwards=[],homePhotoUrl='',homeProfile={name:'吴兆宇',englishName:'Untholion Leen',motto:'一份爱，一生情',intro:'文名言自才，号玉兰居士，广东南澳人。',bio:'关注细胞生物学、合成生物学与制药工程相关学习，也持续整理传统文化、科研资料与个人项目。',quote:'学道知山泮水，惟以知为先，方从归之道。',education:[{period:'2025.09 — 至今',school:'天津仁爱学院',detail:'能源与化工学院 · 制药工程'},{period:'2022.09 — 2025.06',school:'汕头金南实验学校',detail:'中学阶段'},{period:'2019.09 — 2022.06',school:'汕头市广大实验学校',detail:'中学阶段'},{period:'2013.09 — 2019.06',school:'后宅镇中心小学',detail:'小学阶段'}]},socialLinks=[{platform:'github',name:'GitHub',url:'https://github.com/untholionleen',icon_url:'',is_public:true}],toastTimer,authTab='signin',reauthenticatedAt=0,reauthNonce='',reauthPending=false,magicSent=false,recoveryDialogOpened=false;
+let sitePages=[],siteBrand={name:'UL’s Blog',logoUrl:'',splashScale:2,splashDuration:2},currentPage=null,pageListPage=1,pageListSize=5,pageEditorBlocks=[],contentChannel=null,lastContentSync=0;let currentView='home',currentUser=null,currentRole='guest',posts=[],publicDates=[],publicAwards=[],adminDates=[],adminAwards=[],homePhotoUrl='',homeProfile={name:'吴兆宇',englishName:'Untholion Leen',motto:'一份爱，一生情',intro:'文名言自才，号玉兰居士，广东南澳人。',bio:'关注细胞生物学、合成生物学与制药工程相关学习，也持续整理传统文化、科研资料与个人项目。',quote:'学道知山泮水，惟以知为先，方从归之道。',education:[{period:'2025.09 — 至今',school:'天津仁爱学院',detail:'能源与化工学院 · 制药工程'},{period:'2022.09 — 2025.06',school:'汕头金南实验学校',detail:'中学阶段'},{period:'2019.09 — 2022.06',school:'汕头市广大实验学校',detail:'中学阶段'},{period:'2013.09 — 2019.06',school:'后宅镇中心小学',detail:'小学阶段'}]},socialLinks=[{platform:'github',name:'GitHub',url:'https://github.com/untholionleen',icon_url:'',is_public:true}],toastTimer,authTab='signin',reauthenticatedAt=0,reauthNonce='',reauthPending=false,magicSent=false,recoveryDialogOpened=false;
 const say=(msg)=>{const el=$('#toast');el.textContent=msg;el.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),2800)};
 const escapeHTML=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const dateText=s=>{if(!s)return'';const d=new Date(s+'T00:00:00');return Number.isNaN(d.getTime())?s:new Intl.DateTimeFormat('zh-CN',{year:'numeric',month:'2-digit',day:'2-digit'}).format(d)};
@@ -14,7 +14,58 @@ const close=(id)=>$(id).close();
 function setView(view){if(view==='profile'||view==='thoughts')view='home';const page=sitePages.find(p=>p.slug===view&&p.is_public);if(!names[view]&&!page)view='home';if(page&&page.page_type==='link'&&page.external_url){window.open(page.external_url,'_blank','noopener,noreferrer');return;}currentView=view;currentPage=page||null;location.hash=view;$('#page-title').textContent=names[view]||page?.title||'页面';document.querySelectorAll('[data-view]').forEach(a=>a.classList.toggle('active',a.dataset.view===view));render();window.scrollTo({top:0,behavior:'smooth'});}
 function postCard(p){const section=names[p.section]||'记录';return '<article class="post"><img class="avatar" src="./assets/ul-mark.svg?v=7" alt="UL"><div class="post-content"><div class="post-meta"><strong>UL’s Blog</strong><small>@untholionleen · '+dateText((p.published_at||p.created_at||'').slice(0,10))+'</small></div><div class="post-category">'+section+'</div>'+(p.title?'<h3>'+escapeHTML(p.title)+'</h3>':'')+'<div class="post-body">'+escapeHTML(p.body)+'</div><div class="post-foot"><button type="button" data-share="'+escapeHTML(p.id)+'">分享链接</button></div></div></article>';}
 function intro(view){const info={education:['教育','保存课程笔记、学习方法、科研训练与成长轨迹。'],culture:['文化','整理阅读、古文、潮汕文化、艺术与创作。'],affairs:['综合事务','管理项目进展、计划安排、生活事务与工作记录。'],library:['图书馆','收纳文献、书籍、资料、链接与个人知识索引。']}[view];return '<header class="feed-header"><h1>'+info[0]+'</h1><p>'+info[1]+'</p></header>';}
-async function fetchPosts(){if(!db){posts=[];return}let q=db.from('posts').select('id,author_id,section,title,body,created_at,published_at,visibility,status').eq('visibility','public').eq('status','published').order('published_at',{ascending:false}).limit(60);if(currentUser){const {data}=await db.from('posts').select('id,author_id,section,title,body,created_at,published_at,visibility,status').eq('author_id',currentUser.id).order('created_at',{ascending:false}).limit(40);const {data:pub}=await q;posts=[...(pub||[])];for(const p of (data||[]))if(!posts.some(x=>x.id===p.id))posts.push(p);posts.sort((a,b)=>new Date(b.published_at||b.created_at)-new Date(a.published_at||a.created_at));}else{const {data,error}=await q;if(error)console.warn(error);posts=data||[]}}
+async function fetchPosts(){
+ if(!db){posts=[];return posts;}
+ const columns='id,author_id,section,title,body,created_at,published_at,visibility,status';
+ const merged=new Map();
+ const {data:published,error:publishedError}=await db.from('posts').select(columns)
+  .eq('visibility','public').eq('status','published')
+  .order('published_at',{ascending:false,nullsFirst:false}).order('created_at',{ascending:false}).limit(100);
+ if(publishedError)throw publishedError;
+ for(const post of (published||[]))merged.set(post.id,post);
+ if(currentUser){
+  let ownQuery=db.from('posts').select(columns).eq('author_id',currentUser.id)
+   .order('created_at',{ascending:false}).limit(100);
+  const {data:own,error:ownError}=await ownQuery;
+  if(ownError)throw ownError;
+  for(const post of (own||[]))merged.set(post.id,post);
+  if(['owner','admin'].includes(currentRole)){
+   const {data:all,error:allError}=await db.from('posts').select(columns)
+    .order('created_at',{ascending:false}).limit(120);
+   if(allError)throw allError;
+   for(const post of (all||[]))merged.set(post.id,post);
+  }
+ }
+ posts=[...merged.values()].sort((a,b)=>new Date(b.published_at||b.created_at)-new Date(a.published_at||a.created_at));
+ lastContentSync=Date.now();
+ return posts;
+}
+async function refreshSiteContent({notify=false,keepView=true}={}){
+ const before=currentView;
+ try{
+  await fetchPosts();
+  await loadSideData();
+  if(keepView)currentView=before;
+  await render();
+  if(notify)say('内容已从数据库同步到最新版本');
+  return true;
+ }catch(error){
+  console.error('UL Blog content refresh failed:',error);
+  if(notify)say('刷新失败：'+(error.message||'请检查网络后重试'));
+  return false;
+ }
+}
+function subscribeContentChanges(){
+ if(!db||contentChannel)return;
+ try{
+  contentChannel=db.channel('ulblog-public-content')
+   .on('postgres_changes',{event:'*',schema:'public',table:'posts'},async()=>{await refreshSiteContent({keepView:true});})
+   .on('postgres_changes',{event:'*',schema:'public',table:'site_pages'},async()=>{await refreshSiteContent({keepView:true});})
+   .on('postgres_changes',{event:'*',schema:'public',table:'awards'},async()=>{await refreshSiteContent({keepView:true});})
+   .on('postgres_changes',{event:'*',schema:'public',table:'important_dates'},async()=>{await refreshSiteContent({keepView:true});})
+   .subscribe((status)=>{if(status==='CHANNEL_ERROR'||status==='TIMED_OUT')console.warn('UL Blog realtime channel:',status);});
+ }catch(error){console.warn('UL Blog realtime unavailable:',error);}
+}
 
 function calendarMarkup(){
  const now=new Date(),y=now.getFullYear(),m=now.getMonth(),first=new Date(y,m,1).getDay(),days=new Date(y,m+1,0).getDate();
@@ -62,7 +113,7 @@ function profileAdminMarkup(){const e=(homeProfile.education||[]).map(x=>[x.peri
 function dateAdminListMarkup(){return adminDates.map((d,i)=>'<div class="management-row"><div><b>'+escapeHTML(d.title)+'</b><small>'+dateText(d.event_date)+' · '+(d.is_public?'首页公开':'仅管理员可见')+'</small></div><div class="social-row-actions"><button type="button" data-date-edit="'+i+'">编辑</button><button type="button" data-date-delete="'+i+'">删除</button></div></div>').join('')||'<p class="muted">尚未添加重要日期。</p>';}
 function dateEditorMarkup(){return '<form id="date-form" class="social-editor hidden"><input type="hidden" id="date-id"><label>日期名称<input id="date-title" required maxlength="100"></label><label>目标日期<input id="date-event" type="date" required></label><label>说明<input id="date-description" maxlength="300"></label><label class="inline-check"><input id="date-public" type="checkbox" checked> 首页公开显示</label><div class="form-actions"><button class="pill-white" type="submit">保存日期</button><button class="pill-outline" type="button" id="date-cancel">取消</button></div></form>';}
 function awardAdminListMarkup(){return adminAwards.map((a,i)=>'<div class="management-row"><div><b>'+escapeHTML(a.title)+'</b><small>'+escapeHTML(a.issuer||'未填写颁发单位')+' · '+(a.is_public?'首页公开':'仅管理员可见')+'</small></div><div class="social-row-actions"><button type="button" data-award-edit="'+i+'">编辑</button><button type="button" data-award-delete="'+i+'">删除</button></div></div>').join('')||'<p class="muted">尚未添加荣誉记录。</p>';}
-function awardEditorMarkup(){return '<form id="award-form" class="social-editor hidden"><input type="hidden" id="award-id"><label>荣誉或证书名称<input id="award-title" required maxlength="160"></label><label>颁发单位<input id="award-issuer" maxlength="160"></label><label>获得日期<input id="award-date" type="date"></label><label>证书图片 HTTPS 地址（可选）<input id="award-image" maxlength="600" placeholder="https://…"></label><label>说明<textarea id="award-description" rows="3" maxlength="1000"></textarea></label><label class="inline-check"><input id="award-public" type="checkbox" checked> 首页公开显示</label><div class="form-actions"><button class="pill-white" type="submit">保存荣誉</button><button class="pill-outline" type="button" id="award-cancel">取消</button></div></form>';}
+function awardEditorMarkup(){return '<form id="award-form" class="social-editor hidden"><input type="hidden" id="award-id"><label>荣誉或证书名称<input id="award-title" required maxlength="160"></label><label>颁发单位<input id="award-issuer" maxlength="160"></label><label>获得日期<input id="award-date" type="date"></label><label>图片网址（可选）<input id="award-image" maxlength="600" placeholder="https://…"></label><label>或直接上传证书图片<input id="award-image-file" type="file" accept="image/jpeg,image/png,image/webp" ></label><div id="award-image-preview" class="oa-image-preview">尚未选择证书图片</div><label>说明<textarea id="award-description" rows="3" maxlength="1000"></textarea></label><label class="inline-check"><input id="award-public" type="checkbox" checked> 首页公开展示</label><div class="form-actions"><button class="pill-white" type="submit">保存荣誉</button><button class="pill-outline" type="button" id="award-cancel">取消</button></div><p class="form-note">公开荣誉图片会放入公开媒体空间；不公开的荣誉图片放入私有证书空间。</p></form>';}
 function pageMarkup(p){const blocks=Array.isArray(p.blocks)?p.blocks:[];const children=sitePages.filter(x=>x.parent_id===p.id&&x.is_public).sort((a,b)=>(a.sort_order||0)-(b.sort_order||0));const childMarkup=children.length?'<section class="content-block"><h2>下设页面</h2><div class="section-links">'+children.map(x=>'<a href="#'+escapeHTML(x.slug)+'" data-view="'+escapeHTML(x.slug)+'"><b>'+escapeHTML(x.title)+'</b><small>'+escapeHTML(x.summary||'打开分页')+'</small></a>').join('')+'</div></section>':'';const body=blocks.map(b=>{const v=escapeHTML(b.text||'');if(b.type==='heading')return '<h2 class="page-block-heading">'+v+'</h2>';if(b.type==='image'&&/^https:\/\//i.test(b.url||''))return '<figure class="page-media"><img loading="lazy" src="'+escapeHTML(b.url)+'" alt="'+escapeHTML(b.alt||'')+'"><figcaption>'+escapeHTML(b.caption||'')+'</figcaption></figure>';if(b.type==='video'&&/^https:\/\//i.test(b.url||''))return '<figure class="page-media"><video controls preload="metadata" src="'+escapeHTML(b.url)+'"></video><figcaption>'+escapeHTML(b.caption||'')+'</figcaption></figure>';if(b.type==='link'&&/^https:\/\//i.test(b.url||''))return '<p><a class="page-link" href="'+escapeHTML(b.url)+'" target="_blank" rel="noopener noreferrer">'+escapeHTML(b.label||b.url)+'</a></p>';if(b.type==='download'&&/^https:\/\//i.test(b.url||''))return '<p><a class="page-link" href="'+escapeHTML(b.url)+'" target="_blank" rel="noopener noreferrer" download>'+escapeHTML(b.label||'下载文件')+'</a></p>';return '<p class="page-paragraph">'+v.replace(/\n/g,'<br>')+'</p>';}).join('');return '<header class="feed-header"><h1>'+escapeHTML(p.title)+'</h1><p>'+escapeHTML(p.summary||'')+'</p></header><article class="content-block page-content">'+(p.cover_url&&/^https:\/\//i.test(p.cover_url)?'<img class="page-cover" src="'+escapeHTML(p.cover_url)+'" alt="">':'')+(body||'<p class="muted">此页面暂时没有发布内容。</p>')+'</article>'+childMarkup; }
 function pageAdminMarkup(){return '<div id="page-admin-list">'+sitePages.map(p=>'<div class="management-row"><div><b>'+escapeHTML(p.title)+'</b><small>/'+escapeHTML(p.slug)+' · '+p.page_type+' · '+(p.is_public?'已公开':'草稿')+'</small></div><div class="social-row-actions"><button type="button" data-page-edit="'+p.id+'">编辑</button><button type="button" data-page-delete="'+p.id+'">删除</button></div></div>').join('')+'</div><form id="page-form" class="social-editor hidden"><input type="hidden" id="page-id"><label>页面标题<input id="page-title-input" maxlength="120" required></label><label>URL 标识（仅小写英文、数字和连字符）<input id="page-slug" pattern="[a-z0-9][a-z0-9-]{1,79}" maxlength="80" required placeholder="例如：thoughts"></label><label>父级页面<select id="page-parent"><option value="">顶级页面</option>'+sitePages.map(p=>'<option value="'+p.id+'">'+escapeHTML(p.title)+'</option>').join('')+'</select></label><label>页面类型<select id="page-type"><option value="page">内容页面</option><option value="collection">栏目/集合</option><option value="link">外部链接</option></select></label><label>简介<input id="page-summary" maxlength="500"></label><label>外部链接（HTTPS，仅链接类型）<input id="page-url" type="url" placeholder="https://"></label><label>封面图片 HTTPS 地址<input id="page-cover" type="url" placeholder="https://"></label><label>内容区块 JSON<textarea id="page-blocks" rows="12" spellcheck="false" placeholder="[{"type":"heading","text":"栏目介绍"},{"type":"text","text":"正文内容"},{"type":"image","url":"https://...","alt":"图片说明"},{"type":"video","url":"https://...mp4"},{"type":"link","url":"https://...","label":"打开资源"}]"></textarea></label><label>导航排序<input id="page-order" type="number" min="0" max="9999" value="100"></label><label class="inline-check"><input id="page-nav" type="checkbox" checked> 显示在导航</label><label class="inline-check"><input id="page-public" type="checkbox"> 立即公开</label><div class="form-actions"><button class="pill-white" type="submit">保存页面</button><button class="pill-outline" type="button" id="page-cancel">取消</button><button class="pill-outline" type="button" id="page-new">新建空白页面</button></div><p class="form-note">支持 heading、text、image、video、link、download。禁止任意 HTML/脚本，避免 XSS。子页面通过父级页面组织。</p></form><button class="pill-white" type="button" id="page-add">新增分页 / 栏目</button>'; }
 function wireSitePageManager(){const form=$('#page-form');if(!form)return;const reset=()=>{form.reset();$('#page-id').value='';$('#page-order').value='100';$('#page-blocks').value='[]';form.classList.remove('hidden');};$('#page-add').onclick=reset;$('#page-new').onclick=reset;$('#page-cancel').onclick=()=>form.classList.add('hidden');document.querySelectorAll('[data-page-edit]').forEach(b=>b.onclick=()=>{const p=sitePages.find(x=>x.id===b.dataset.pageEdit);if(!p)return;$('#page-id').value=p.id;$('#page-title-input').value=p.title;$('#page-slug').value=p.slug;$('#page-parent').value=p.parent_id||'';$('#page-type').value=p.page_type;$('#page-summary').value=p.summary||'';$('#page-url').value=p.external_url||'';$('#page-cover').value=p.cover_url||'';$('#page-blocks').value=JSON.stringify(p.blocks||[],null,2);$('#page-order').value=p.sort_order||100;$('#page-nav').checked=!!p.show_in_nav;$('#page-public').checked=!!p.is_public;form.classList.remove('hidden');});document.querySelectorAll('[data-page-delete]').forEach(b=>b.onclick=async()=>{if(!confirm('确定删除此页面？其子页面不会自动删除，请先检查层级。'))return;const {error}=await db.from('site_pages').delete().eq('id',b.dataset.pageDelete);if(error){say('删除失败：'+error.message);return;}say('页面已删除');await loadSideData();await render();});form.onsubmit=async e=>{e.preventDefault();try{const slug=$('#page-slug').value.trim();const parent=$('#page-parent').value||null;if(parent&&sitePages.some(p=>p.id===parent&&p.slug===slug))throw new Error('页面不能将自身设为父级');const blocks=JSON.parse($('#page-blocks').value||'[]');if(!Array.isArray(blocks)||blocks.length>100)throw new Error('内容区块必须是数组，最多 100 项');const allowed=['heading','text','image','video','link','download'];for(const b of blocks){if(!b||!allowed.includes(b.type))throw new Error('存在不支持的区块类型');if(['image','video','link','download'].includes(b.type)&&!/^https:\/\//i.test(b.url||''))throw new Error('图片、视频和链接必须使用 HTTPS 地址');if(typeof b.text==='string'&&b.text.length>12000)throw new Error('单个文本区块过长');}const value={title:$('#page-title-input').value.trim(),slug,parent_id:parent,page_type:$('#page-type').value,summary:$('#page-summary').value.trim(),external_url:$('#page-url').value.trim()||null,cover_url:$('#page-cover').value.trim()||null,blocks,sort_order:Number($('#page-order').value)||100,show_in_nav:$('#page-nav').checked,is_public:$('#page-public').checked,updated_at:new Date().toISOString()};if(value.page_type==='link'&&!/^https:\/\//i.test(value.external_url||''))throw new Error('外部链接必须使用 HTTPS');if(value.page_type!=='link')value.external_url=null;const id=$('#page-id').value;const result=id?await db.from('site_pages').update(value).eq('id',id):await db.from('site_pages').insert({...value,created_by:currentUser.id});if(result.error)throw result.error;say('页面已保存');await loadSideData();await render();}catch(err){say('保存失败：'+err.message);}};}
@@ -73,7 +124,58 @@ function wireBrandManager(){const form=$('#brand-form');if(!form)return;form.ons
 function wireHomepageManager(){
  const pf=$('#profile-admin-form');if(pf)pf.onsubmit=async e=>{e.preventDefault();const education=$('#profile-education').value.split('\n').map(line=>line.split('|').map(x=>x.trim())).filter(a=>a.some(Boolean)).map(a=>({period:a[0]||'',school:a[1]||'',detail:a[2]||''}));const next={name:$('#profile-name').value.trim(),englishName:$('#profile-english').value.trim(),motto:$('#profile-motto').value.trim(),intro:$('#profile-intro').value.trim(),bio:$('#profile-bio').value.trim(),quote:$('#profile-quote').value.trim(),education};try{const {error}=await db.from('site_settings').upsert({key:'home_profile',value:next,updated_at:new Date().toISOString()},{onConflict:'key'});if(error)throw error;homeProfile=next;say('首页个人资料已保存');await render();}catch(err){say('保存失败：'+err.message);}};
  const df=$('#date-form');if(df){$('#date-add').onclick=()=>{df.reset();$('#date-id').value='';df.classList.remove('hidden');};$('#date-cancel').onclick=()=>df.classList.add('hidden');document.querySelectorAll('[data-date-edit]').forEach(b=>b.onclick=()=>{const d=adminDates[Number(b.dataset.dateEdit)];if(!d)return;$('#date-id').value=d.id;$('#date-title').value=d.title;$('#date-event').value=d.event_date;$('#date-description').value=d.description||'';$('#date-public').checked=!!d.is_public;df.classList.remove('hidden');});document.querySelectorAll('[data-date-delete]').forEach(b=>b.onclick=async()=>{const d=adminDates[Number(b.dataset.dateDelete)];if(!d||!confirm('确定删除这条重要日期吗？'))return;const {error}=await db.from('important_dates').delete().eq('id',d.id);if(error){say('删除失败：'+error.message);return;}say('日期已删除');await loadSideData();await render();});df.onsubmit=async e=>{e.preventDefault();const id=$('#date-id').value;const value={title:$('#date-title').value.trim(),event_date:$('#date-event').value,description:$('#date-description').value.trim(),is_public:$('#date-public').checked};try{let result;if(id)result=await db.from('important_dates').update(value).eq('id',id);else result=await db.from('important_dates').insert({...value,owner_id:currentUser.id});if(result.error)throw result.error;say('重要日期已保存');await loadSideData();await render();}catch(err){say('保存失败：'+err.message);}};}
- const af=$('#award-form');if(af){$('#award-add').onclick=()=>{af.reset();$('#award-id').value='';af.classList.remove('hidden');};$('#award-cancel').onclick=()=>af.classList.add('hidden');document.querySelectorAll('[data-award-edit]').forEach(b=>b.onclick=()=>{const a=adminAwards[Number(b.dataset.awardEdit)];if(!a)return;$('#award-id').value=a.id;$('#award-title').value=a.title;$('#award-issuer').value=a.issuer||'';$('#award-date').value=a.awarded_on||'';$('#award-image').value=a.image_path||'';$('#award-description').value=a.description||'';$('#award-public').checked=!!a.is_public;af.classList.remove('hidden');});document.querySelectorAll('[data-award-delete]').forEach(b=>b.onclick=async()=>{const a=adminAwards[Number(b.dataset.awardDelete)];if(!a||!confirm('确定删除这项荣誉吗？'))return;const {error}=await db.from('awards').delete().eq('id',a.id);if(error){say('删除失败：'+error.message);return;}say('荣誉已删除');await loadSideData();await render();});af.onsubmit=async e=>{e.preventDefault();const id=$('#award-id').value;const value={title:$('#award-title').value.trim(),issuer:$('#award-issuer').value.trim()||null,awarded_on:$('#award-date').value||null,image_path:$('#award-image').value.trim()||null,description:$('#award-description').value.trim(),is_public:$('#award-public').checked};try{if(value.image_path&&!/^https:\/\//i.test(value.image_path))throw new Error('证书图片地址必须使用 HTTPS。');const result=id?await db.from('awards').update(value).eq('id',id):await db.from('awards').insert({...value,owner_id:currentUser.id});if(result.error)throw result.error;say('荣誉记录已保存');await loadSideData();await render();}catch(err){say('保存失败：'+err.message);}};}
+ const af=$('#award-form');if(af){
+  const resetAward=()=>{af.reset();$('#award-id').value='';$('#award-image-preview').textContent='尚未选择证书图片';af.classList.remove('hidden');};
+  $('#award-add').onclick=resetAward;
+  $('#award-cancel').onclick=()=>af.classList.add('hidden');
+  const previewAward=async(url)=>{const box=$('#award-image-preview');if(!box)return;if(url&&/^https:\/\//i.test(url))box.innerHTML='<img src="'+escapeHTML(url)+'" alt="证书预览">';else box.textContent=url?'私有证书已保存（仅管理员可访问）':'尚未选择证书图片';};
+  document.querySelectorAll('[data-award-edit]').forEach(btn=>btn.onclick=async()=>{
+   const award=adminAwards[Number(btn.dataset.awardEdit)];if(!award)return;
+   $('#award-id').value=award.id;$('#award-title').value=award.title;$('#award-issuer').value=award.issuer||'';
+   $('#award-date').value=award.awarded_on||'';$('#award-image').value=award.image_path||'';
+   $('#award-description').value=award.description||'';$('#award-public').checked=!!award.is_public;
+   await previewAward(award.image_path);af.classList.remove('hidden');
+  });
+  document.querySelectorAll('[data-award-delete]').forEach(btn=>btn.onclick=async()=>{
+   const award=adminAwards[Number(btn.dataset.awardDelete)];if(!award||!confirm('确定删除这项荣誉吗？'))return;
+   const {error}=await db.from('awards').delete().eq('id',award.id);
+   if(error){say('删除失败：'+error.message);return;}
+   say('荣誉已删除');await loadSideData();await render();
+  });
+  $('#award-image-file').onchange=async()=>{
+   const file=$('#award-image-file').files?.[0];if(!file)return;
+   if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>12*1024*1024){say('证书图片仅支持 JPG、PNG、WebP，最大 12 MB');$('#award-image-file').value='';return;}
+   const isPublic=$('#award-public').checked;
+   const bucket=isPublic?'site-media':'certificates';
+   const ext=file.type.split('/')[1].replace('jpeg','jpg');
+   const path=currentUser.id+'/awards/'+Date.now()+'-'+Math.random().toString(36).slice(2,8)+'.'+ext;
+   try{
+    const {error}=await db.storage.from(bucket).upload(path,file,{upsert:false,contentType:file.type,cacheControl:'3600'});
+    if(error)throw error;
+    if(isPublic){
+     const publicUrl=db.storage.from(bucket).getPublicUrl(path).data.publicUrl;
+     $('#award-image').value=publicUrl;await previewAward(publicUrl);
+    }else{
+     $('#award-image').value='storage:certificates/'+path;await previewAward($('#award-image').value);
+    }
+    say('证书图片上传完成');
+   }catch(error){say('图片上传失败：'+error.message);}
+   finally{$('#award-image-file').value='';}
+  };
+  af.onsubmit=async event=>{
+   event.preventDefault();
+   const id=$('#award-id').value,isPublic=$('#award-public').checked,imagePath=$('#award-image').value.trim()||null;
+   const value={title:$('#award-title').value.trim(),issuer:$('#award-issuer').value.trim()||null,awarded_on:$('#award-date').value||null,image_path:imagePath,description:$('#award-description').value.trim(),is_public:isPublic};
+   try{
+    if(imagePath&&!/^https:\/\//i.test(imagePath)&&!imagePath.startsWith('storage:certificates/'))throw new Error('图片请使用 HTTPS 地址或通过本地上传按钮添加。');
+    if(isPublic&&imagePath?.startsWith('storage:certificates/'))throw new Error('这张图片在私有证书空间；若要公开，请重新上传图片或填写公开图片链接。');
+    const result=id?await db.from('awards').update(value).eq('id',id).select('id').single():await db.from('awards').insert({...value,owner_id:currentUser.id}).select('id').single();
+    if(result.error)throw result.error;
+    if(!result.data)throw new Error('数据库没有返回保存结果，请检查权限后重试。');
+    say('荣誉记录已保存');await loadSideData();await render();
+   }catch(error){say('保存失败：'+error.message);}
+  };
+ }
 }
 function socialAdminListMarkup(){return socialLinks.map((x,i)=>'<div class="social-admin-row"><div class="social-admin-identity">'+(x.icon_url?'<img src="'+escapeHTML(x.icon_url)+'" alt="">':'<span class="social-initial">'+escapeHTML((x.name||x.platform||'U').slice(0,1))+'</span>')+'<div><b>'+escapeHTML(x.name||x.platform)+'</b><small>'+escapeHTML(x.url||'')+'</small></div></div><span class="social-state">'+(x.is_public===false?'仅后台':'首页公开')+'</span><div class="social-row-actions"><button type="button" data-social-edit="'+i+'">编辑</button><button type="button" data-social-delete="'+i+'">删除</button></div></div>').join('')||'<p class="muted">还没有社交账号。点击“添加账号”开始配置。</p>';}
 async function saveSocialLinks(){const {error}=await db.from('site_settings').upsert({key:'social_links',value:socialLinks,updated_at:new Date().toISOString()},{onConflict:'key'});if(error)throw error;await loadSideData();say('社交账号已保存');render();}
@@ -186,7 +288,27 @@ async function securityHandlers(){
   close('#settings-dialog');say('已退出登录');await refreshSession();
  };
 }
-async function composeSubmit(e){e.preventDefault();if(!currentUser)return open('#auth-dialog');const body=$('#post-body').value.trim();if(!body)return;const {error}=await db.from('posts').insert({author_id:currentUser.id,section:$('#post-section').value,title:$('#post-title').value.trim(),body,visibility:'public',status:'published',published_at:new Date().toISOString()});if(error){say('发布失败：'+error.message);return}$('#post-body').value='';$('#post-title').value='';close('#compose-dialog');say('记录已发布');await fetchPosts();setView($('#post-section').value);}
+async function composeSubmit(e){
+ e.preventDefault();if(!currentUser){open('#auth-dialog');return;}
+ const section=$('#post-section').value,body=$('#post-body').value.trim(),title=$('#post-title').value.trim();
+ if(!body){say('请先填写正文');return;}
+ const submit=$('#compose-form button[type="submit"]');submit.disabled=true;
+ try{
+  const {data:created,error}=await db.from('posts').insert({
+   author_id:currentUser.id,section,title,body,visibility:'public',status:'published',
+   published_at:new Date().toISOString()
+  }).select('id,author_id,section,title,body,created_at,published_at,visibility,status').single();
+  if(error)throw error;
+  if(!created?.id)throw new Error('数据库没有返回新记录，暂时无法确认发布成功。');
+  $('#post-body').value='';$('#post-title').value='';close('#compose-dialog');
+  await fetchPosts();
+  if(!posts.some(post=>post.id===created.id))posts.unshift(created);
+  currentView=section;location.hash=section;$('#page-title').textContent=names[section]||'内容';
+  await render();window.scrollTo({top:0,behavior:'smooth'});
+  say('发布成功，已同步显示在「'+(names[section]||section)+'」');
+ }catch(error){console.error('Post publish failed:',error);say('发布失败：'+(error.message||'请稍后重试'));}
+ finally{submit.disabled=false;}
+}
 async function inviteSubmit(e){e.preventDefault();if(!currentUser)return;const {data:{session}}=await db.auth.getSession();try{const res=await fetch(CONFIG.url+'/functions/v1/invite-user',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+session.access_token,'apikey':CONFIG.key},body:JSON.stringify({email:$('#invite-email').value.trim(),redirectTo:CONFIG.siteUrl})});const body=await res.json();if(!res.ok)throw new Error(body.error||'邀请失败');$('#invite-status').textContent='邀请邮件已发送。';$('#invite-email').value='';}catch(err){$('#invite-status').textContent=err.message;}}
 function initSearch(){const run=q=>{const term=q.trim().toLowerCase();if(!term)return;const results=posts.filter(p=>((p.title||'')+' '+p.body).toLowerCase().includes(term));currentView='search';$('#page-title').textContent='搜索';$('#timeline').innerHTML='<header class="feed-header"><h1>搜索结果</h1><p>关键词：'+escapeHTML(q)+'</p></header>'+(results.length?results.map(postCard).join(''):'<div class="empty-state">没有找到匹配的公开记录。</div>');wireButtons();};$('#search-toggle').onclick=()=>$('#search-form').classList.toggle('hidden');$('#search-close').onclick=()=>$('#search-form').classList.add('hidden');$('#search-form').onsubmit=e=>{e.preventDefault();run($('#search-input').value)};$('#side-search-form').onsubmit=e=>{e.preventDefault();run($('#side-search').value)};}
 async function recoverySubmit(e){
