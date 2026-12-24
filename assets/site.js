@@ -5,7 +5,7 @@ const {createClient}=window.supabase||{};
 const db=createClient?createClient(CONFIG.url,CONFIG.key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}}):null;
 const $=s=>document.querySelector(s);
 const names={home:'首页',thoughts:'思想',education:'教育',culture:'文化',affairs:'综合事务',library:'图书馆',profile:'关于 UL',oa:'OA 系统'};
-let currentView='home',currentUser=null,currentRole='guest',posts=[],toastTimer,authTab='signin',reauthenticatedAt=0;
+let currentView='home',currentUser=null,currentRole='guest',posts=[],toastTimer,authTab='signin',reauthenticatedAt=0,reauthNonce='',reauthPending=false,magicSent=false,recoveryDialogOpened=false;
 const say=(msg)=>{const el=$('#toast');el.textContent=msg;el.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),2800)};
 const escapeHTML=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const dateText=s=>{if(!s)return'';const d=new Date(s+'T00:00:00');return Number.isNaN(d.getTime())?s:new Intl.DateTimeFormat('zh-CN',{year:'numeric',month:'2-digit',day:'2-digit'}).format(d)};
@@ -23,18 +23,127 @@ else{const list=posts.filter(p=>p.section===currentView);timeline.innerHTML=intr
 wireButtons();}
 function wireButtons(){document.querySelectorAll('[data-view]').forEach(a=>a.onclick=e=>{e.preventDefault();setView(a.dataset.view)});document.querySelectorAll('[data-share]').forEach(b=>b.onclick=async()=>{const url=location.origin+location.pathname+'#'+currentView+'?post='+b.dataset.share;try{await navigator.clipboard.writeText(url);say('链接已复制')}catch{say(url)}});$('#home-login')?.addEventListener('click',()=>open('#auth-dialog'));$('#oa-login')?.addEventListener('click',()=>open('#auth-dialog'));$('#oa-compose')?.addEventListener('click',()=>open('#compose-dialog'));$('#oa-security')?.addEventListener('click',()=>open('#settings-dialog'));$('#oa-invite')?.addEventListener('click',()=>open('#invite-dialog'));}
 async function loadSideData(){if(!db)return;const {data:dates}=await db.from('important_dates').select('title,event_date,description').eq('is_public',true).order('event_date').limit(4);$('#date-list').innerHTML=dates?.length?dates.map(d=>'<div class="mini-record"><div><b>'+escapeHTML(d.title)+'</b><small>'+escapeHTML(d.description||'')+'</small></div><time>'+dateText(d.event_date)+'</time></div>').join():'<p class="muted">重要日期尚未添加。</p>';const {data:awards}=await db.from('awards').select('title,issuer,awarded_on').eq('is_public',true).order('awarded_on',{ascending:false}).limit(4);$('#award-list').innerHTML=awards?.length?awards.map(a=>'<div class="mini-record"><div><b>'+escapeHTML(a.title)+'</b><small>'+escapeHTML(a.issuer||'')+'</small></div><time>'+dateText(a.awarded_on)+'</time></div>').join():'<p class="muted">荣誉记录将在这里展示。</p>';}
-function setAuthTab(tab){authTab=tab;document.querySelectorAll('[data-auth-tab]').forEach(b=>b.classList.toggle('selected',b.dataset.authTab===tab));$('#password-label').classList.toggle('hidden',tab==='magic'||tab==='reset');$('#otp-label').classList.add('hidden');$('#auth-password').required=tab==='signin'||tab==='signup';$('#auth-submit').textContent=({signin:'登录',signup:'创建账户',magic:'发送登录邮件',reset:'发送重置邮件'})[tab];$('#auth-note').textContent=({signin:'使用邮箱和密码登录。',signup:'注册后需要确认邮箱，确认链接会返回本站。',magic:'可选择通过邮件中的 Magic Link 或一次性验证码登录。',reset:'我们会向你的邮箱发送密码重置链接。'})[tab];$('#auth-status').textContent='';}
-async function authSubmit(e){e.preventDefault();if(!db)return;const email=$('#auth-email').value.trim(),password=$('#auth-password').value;$('#auth-submit').disabled=true;try{let result;if(authTab==='signup'){result=await db.auth.signUp({email,password,options:{emailRedirectTo:CONFIG.siteUrl}});if(!result.error)$('#auth-status').textContent='注册请求已提交。请检查邮箱并确认地址，再返回本站登录。';}else if(authTab==='signin'){result=await db.auth.signInWithPassword({email,password});}else if(authTab==='magic'){result=await db.auth.signInWithOtp({email,options:{emailRedirectTo:CONFIG.siteUrl,shouldCreateUser:false}});if(!result.error)$('#auth-status').textContent='登录邮件已发送，请查收邮箱。';}else{result=await db.auth.resetPasswordForEmail(email,{redirectTo:CONFIG.siteUrl+'?flow=recovery'});if(!result.error)$('#auth-status').textContent='密码重置邮件已发送，请打开邮件中的链接。';}if(result?.error)throw result.error;if(result?.data?.session){close('#auth-dialog');say('登录成功');await refreshSession();}}catch(err){$('#auth-status').textContent=err.message||'操作失败，请稍后重试。';}finally{$('#auth-submit').disabled=false;}}
-async function refreshSession(){if(!db)return;const {data}=await db.auth.getSession();currentUser=data.session?.user||null;currentRole='guest';if(currentUser){const {data:role}=await db.from('site_roles').select('role').eq('user_id',currentUser.id).maybeSingle();currentRole=role?.role||'member';}$('#auth-open').textContent=currentUser?'账户设置':'登录 / 注册';$('#rail-account .account-copy b').textContent=currentUser?.email||'UL’s Blog';$('#rail-account .account-copy small').textContent=currentUser?'已登录':'个人数字空间';await fetchPosts();await loadSideData();await render();}
-async function reauth(){const {error}=await db.auth.reauthenticate();if(error)throw error;$('#security-status').textContent='验证码已发送到当前邮箱。请在邮件中查看验证码。';const code=prompt('请输入邮件中的重新验证验证码：');if(!code)return;const {data,error:verifyError}=await db.auth.verifyOtp({email:currentUser.email,token:code.trim(),type:'reauthentication'});if(verifyError)throw verifyError;reauthenticatedAt=Date.now();$('#security-status').textContent='身份验证通过。请立即完成敏感操作。';}
-async function requireRecentReauth(){if(Date.now()-reauthenticatedAt<5*60*1000)return true;await reauth();return Date.now()-reauthenticatedAt<5*60*1000;}
-async function securityHandlers(){ $('#change-email-form').onsubmit=async e=>{e.preventDefault();try{await requireRecentReauth();const email=$('#new-email').value.trim();const {error}=await db.auth.updateUser({email},{emailRedirectTo:CONFIG.siteUrl});if(error)throw error;$('#security-status').textContent='邮箱变更验证邮件已发送，请分别检查当前邮箱与新邮箱（取决于项目的邮箱变更验证设置）。';}catch(err){$('#security-status').textContent=err.message;}};
-$('#reauth-form').onsubmit=async e=>{e.preventDefault();try{await reauth();}catch(err){$('#security-status').textContent=err.message;}};
-$('#change-password-form').onsubmit=async e=>{e.preventDefault();try{const p=$('#new-password').value;if(p!==$('#new-password-confirm').value)throw new Error('两次输入的密码不一致。');await requireRecentReauth();const {error}=await db.auth.updateUser({password:p});if(error)throw error;$('#security-status').textContent='密码已更新。';$('#new-password').value='';$('#new-password-confirm').value='';}catch(err){$('#security-status').textContent=err.message;}};
-$('#signout-button').onclick=async()=>{const {error}=await db.auth.signOut();if(error)return say(error.message);close('#settings-dialog');say('已退出登录');await refreshSession();};}
+function setAuthTab(tab){
+ authTab=tab;magicSent=false;$('#auth-otp').value='';
+ document.querySelectorAll('[data-auth-tab]').forEach(b=>b.classList.toggle('selected',b.dataset.authTab===tab));
+ $('#password-label').classList.toggle('hidden',tab==='magic'||tab==='reset');
+ $('#otp-label').classList.add('hidden');$('#auth-otp').required=false;
+ $('#auth-password').required=tab==='signin'||tab==='signup';
+ $('#auth-submit').textContent=({signin:'登录',signup:'创建账户',magic:'发送登录邮件',reset:'发送重置邮件'})[tab];
+ $('#auth-note').textContent=({signin:'使用邮箱和密码登录。',signup:'注册后需要确认邮箱，确认链接会返回本站。',magic:'可先发送 Magic Link，也可在邮件到达后输入一次性验证码登录。',reset:'我们会向你的邮箱发送密码重置链接。'})[tab];
+ $('#auth-status').textContent='';
+}
+async function authSubmit(e){
+ e.preventDefault();if(!db)return;
+ const email=$('#auth-email').value.trim(),password=$('#auth-password').value;
+ $('#auth-submit').disabled=true;
+ try{
+  let result;
+  if(authTab==='signup'){
+   result=await db.auth.signUp({email,password,options:{emailRedirectTo:CONFIG.siteUrl}});
+   if(!result.error)$('#auth-status').textContent='注册请求已提交。请检查邮箱并确认地址，再返回本站登录。';
+  }else if(authTab==='signin'){
+   result=await db.auth.signInWithPassword({email,password});
+  }else if(authTab==='magic'){
+   if(!magicSent){
+    result=await db.auth.signInWithOtp({email,options:{emailRedirectTo:CONFIG.siteUrl,shouldCreateUser:false}});
+    if(!result.error){magicSent=true;$('#otp-label').classList.remove('hidden');$('#auth-otp').required=true;$('#auth-submit').textContent='验证邮件验证码';$('#auth-status').textContent='登录邮件已发送。您可以点击邮件中的链接，或在下方输入邮件中的验证码。';return;}
+   }else{
+    result=await db.auth.verifyOtp({email,token:$('#auth-otp').value.trim(),type:'email'});
+   }
+  }else{
+   result=await db.auth.resetPasswordForEmail(email,{redirectTo:CONFIG.siteUrl+'?flow=recovery'});
+   if(!result.error)$('#auth-status').textContent='密码重置邮件已发送，请打开邮件中的链接后设置新密码。';
+  }
+  if(result?.error)throw result.error;
+  if(result?.data?.session){close('#auth-dialog');say('登录成功');await refreshSession();}
+ }catch(err){$('#auth-status').textContent=err.message||'操作失败，请稍后重试。';}
+ finally{$('#auth-submit').disabled=false;}
+}
+async function refreshSession(){
+ if(!db)return;
+ const {data}=await db.auth.getSession();currentUser=data.session?.user||null;currentRole='guest';
+ if(currentUser){
+  const {data:role}=await db.from('site_roles').select('role').eq('user_id',currentUser.id).maybeSingle();
+  currentRole=role?.role||'member';
+ }
+ $('#auth-open').textContent=currentUser?'账户设置':'登录 / 注册';
+ $('#rail-account .account-copy b').textContent=currentUser?.email||'UL’s Blog';
+ $('#rail-account .account-copy small').textContent=currentUser?'已登录':'个人数字空间';
+ await fetchPosts();await loadSideData();await render();
+ if(currentUser&&new URLSearchParams(location.search).get('flow')==='recovery'&&!recoveryDialogOpened){
+  recoveryDialogOpened=true;setTimeout(()=>open('#reset-complete-dialog'),120);
+ }
+}
+async function reauth(){
+ if(!currentUser)throw new Error('请先登录。');
+ const {error}=await db.auth.reauthenticate();if(error)throw error;
+ reauthPending=true;reauthNonce='';reauthenticatedAt=0;
+ $('#reauth-code-label').classList.remove('hidden');$('#reauth-code').value='';
+ $('#security-status').textContent='验证码已发送到当前邮箱。请输入验证码，再点击“发送 / 验证”完成身份确认。';
+}
+async function requireRecentReauth(){
+ if(reauthNonce&&Date.now()-reauthenticatedAt<5*60*1000)return true;
+ if(!reauthPending){await reauth();throw new Error('验证码已发送。请在“身份重新验证”区域输入验证码并确认，再重新提交操作。');}
+ const code=$('#reauth-code').value.trim();
+ if(!code)throw new Error('请先在“身份重新验证”区域输入邮件验证码并确认。');
+ reauthNonce=code;reauthenticatedAt=Date.now();reauthPending=false;
+ return true;
+}
+async function securityHandlers(){
+ $('#reauth-form').onsubmit=async e=>{
+  e.preventDefault();
+  try{
+   if(!reauthPending){await reauth();return;}
+   const code=$('#reauth-code').value.trim();if(!code)throw new Error('请输入邮件验证码。');
+   reauthNonce=code;reauthenticatedAt=Date.now();reauthPending=false;
+   $('#security-status').textContent='身份验证已就绪。请在 5 分钟内重新提交刚才的敏感操作。';
+  }catch(err){$('#security-status').textContent=err.message;}
+ };
+ $('#change-email-form').onsubmit=async e=>{
+  e.preventDefault();
+  try{
+   await requireRecentReauth();
+   const email=$('#new-email').value.trim();
+   const {error}=await db.auth.updateUser({email,nonce:reauthNonce},{emailRedirectTo:CONFIG.siteUrl});
+   if(error)throw error;
+   reauthNonce='';reauthenticatedAt=0;
+   $('#security-status').textContent='邮箱变更验证邮件已发送。请按项目的邮箱变更确认设置完成验证。';
+  }catch(err){$('#security-status').textContent=err.message;}
+ };
+ $('#change-password-form').onsubmit=async e=>{
+  e.preventDefault();
+  try{
+   const p=$('#new-password').value;
+   if(p!==$('#new-password-confirm').value)throw new Error('两次输入的密码不一致。');
+   await requireRecentReauth();
+   const {error}=await db.auth.updateUser({password:p,nonce:reauthNonce});
+   if(error)throw error;
+   reauthNonce='';reauthenticatedAt=0;
+   $('#security-status').textContent='密码已更新。';
+   $('#new-password').value='';$('#new-password-confirm').value='';
+  }catch(err){$('#security-status').textContent=err.message;}
+ };
+ $('#signout-button').onclick=async()=>{
+  const {error}=await db.auth.signOut();if(error)return say(error.message);
+  close('#settings-dialog');say('已退出登录');await refreshSession();
+ };
+}
 async function composeSubmit(e){e.preventDefault();if(!currentUser)return open('#auth-dialog');const body=$('#post-body').value.trim();if(!body)return;const {error}=await db.from('posts').insert({author_id:currentUser.id,section:$('#post-section').value,title:$('#post-title').value.trim(),body,visibility:'public',status:'published',published_at:new Date().toISOString()});if(error){say('发布失败：'+error.message);return}$('#post-body').value='';$('#post-title').value='';close('#compose-dialog');say('记录已发布');await fetchPosts();setView($('#post-section').value);}
 async function inviteSubmit(e){e.preventDefault();if(!currentUser)return;const {data:{session}}=await db.auth.getSession();try{const res=await fetch(CONFIG.url+'/functions/v1/invite-user',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+session.access_token,'apikey':CONFIG.key},body:JSON.stringify({email:$('#invite-email').value.trim(),redirectTo:CONFIG.siteUrl})});const body=await res.json();if(!res.ok)throw new Error(body.error||'邀请失败');$('#invite-status').textContent='邀请邮件已发送。';$('#invite-email').value='';}catch(err){$('#invite-status').textContent=err.message;}}
 function initSearch(){const run=q=>{const term=q.trim().toLowerCase();if(!term)return;const results=posts.filter(p=>((p.title||'')+' '+p.body).toLowerCase().includes(term));currentView='search';$('#page-title').textContent='搜索';$('#timeline').innerHTML='<header class="feed-header"><h1>搜索结果</h1><p>关键词：'+escapeHTML(q)+'</p></header>'+(results.length?results.map(postCard).join(''):'<div class="empty-state">没有找到匹配的公开记录。</div>');wireButtons();};$('#search-toggle').onclick=()=>$('#search-form').classList.toggle('hidden');$('#search-close').onclick=()=>$('#search-form').classList.add('hidden');$('#search-form').onsubmit=e=>{e.preventDefault();run($('#search-input').value)};$('#side-search-form').onsubmit=e=>{e.preventDefault();run($('#side-search').value)};}
-function init(){const splash=$('#splash');splash.addEventListener('animationend',()=>$('#app').classList.remove('is-hidden'),{once:true});setTimeout(()=>$('#app').classList.remove('is-hidden'),2150);document.querySelectorAll('[data-auth-tab]').forEach(b=>b.onclick=()=>setAuthTab(b.dataset.authTab));$('#auth-open').onclick=()=>currentUser?open('#settings-dialog'):open('#auth-dialog');$('#auth-form').onsubmit=authSubmit;$('#compose-open').onclick=()=>currentUser?open('#compose-dialog'):open('#auth-dialog');$('#compose-form').onsubmit=composeSubmit;$('#invite-form').onsubmit=inviteSubmit;$('#rail-account').onclick=()=>currentUser?open('#settings-dialog'):open('#auth-dialog');initSearch();securityHandlers();const hash=location.hash.replace('#','');if(names[hash])currentView=hash;setAuthTab('signin');db?.auth.onAuthStateChange(()=>{refreshSession()});refreshSession();window.addEventListener('hashchange',()=>{const v=location.hash.replace('#','');if(names[v])setView(v)});}
+async function recoverySubmit(e){
+ e.preventDefault();
+ const p=$('#recovery-password').value;
+ if(p!==$('#recovery-password-confirm').value){$('#recovery-status').textContent='两次输入的密码不一致。';return;}
+ try{
+  const {error}=await db.auth.updateUser({password:p});if(error)throw error;
+  $('#recovery-status').textContent='密码已更新，请使用新密码登录。';
+  history.replaceState({},document.title,location.pathname+location.hash);
+  $('#recovery-password').value='';$('#recovery-password-confirm').value='';
+  setTimeout(()=>close('#reset-complete-dialog'),900);
+ }catch(err){$('#recovery-status').textContent=err.message||'密码更新失败。';}
+}
+function init(){const splash=$('#splash');splash.addEventListener('animationend',()=>$('#app').classList.remove('is-hidden'),{once:true});setTimeout(()=>$('#app').classList.remove('is-hidden'),2150);document.querySelectorAll('[data-auth-tab]').forEach(b=>b.onclick=()=>setAuthTab(b.dataset.authTab));$('#auth-open').onclick=()=>currentUser?open('#settings-dialog'):open('#auth-dialog');$('#auth-form').onsubmit=authSubmit;$('#compose-open').onclick=()=>currentUser?open('#compose-dialog'):open('#auth-dialog');$('#compose-form').onsubmit=composeSubmit;$('#invite-form').onsubmit=inviteSubmit;$('#reset-complete-form').onsubmit=recoverySubmit;$('#rail-account').onclick=()=>currentUser?open('#settings-dialog'):open('#auth-dialog');initSearch();securityHandlers();const hash=location.hash.replace('#','');if(names[hash])currentView=hash;setAuthTab('signin');db?.auth.onAuthStateChange(()=>{refreshSession()});refreshSession();window.addEventListener('hashchange',()=>{const v=location.hash.replace('#','');if(names[v])setView(v)});}
 document.addEventListener('DOMContentLoaded',init);
 })();
