@@ -1,0 +1,1 @@
+import Link from 'next/link'; export default function Page(){return <><header className="heading"><h1>教育</h1><p>课程学习、科研训练与成长记录。</p></header><div className="auth"><small>UL’S BLOG / EDUCATION</small><h1>教育</h1><p>课程学习、科研训练与成长记录。</p><p>栏目入口已建立，内容管理与资源接入将在下一阶段逐项开放。</p><Link href="/">返回首页 →</Link></div></>}
