@@ -1,161 +1,148 @@
 # UL’s Blog
 
-**UL’s Blog** is a personal digital hub combining a public profile, knowledge library, learning space and private OA workspace.
+**UL’s Blog** 是一个以个人主页为入口的综合数字门户，融合个人展示、思想与学习记录、文化内容、综合事务、资源下载、知识图书馆和受权限保护的管理工作区。
 
-- **Repository:** https://github.com/untholionleen/UntholionLeen
-- **GitHub Pages:** https://untholionleen.github.io/UntholionLeen/
-- **Backend:** Supabase project `wzpysyebbhordwkfwmaw`
-- **Hosting:** GitHub Pages via GitHub Actions
-- **Brand:** white UL monogram on a black field
-- **Primary language:** Simplified Chinese, with English brand metadata where useful
+- **品牌名称：** UL’s Blog
+- **GitHub 仓库：** https://github.com/untholionleen/UntholionLeen
+- **线上地址：** https://untholionleen.github.io/UntholionLeen/
+- **代码分支：** `main`
+- **静态托管：** GitHub Pages + GitHub Actions
+- **身份、数据库与文件：** Supabase
+- **品牌标识：** 黑底白色 UL
+- **界面语言：** 简体中文为主，必要处保留英文品牌信息
 
-> UL’s Blog uses an original implementation inspired by the information hierarchy and interaction conventions of contemporary microblogging interfaces. It is an independent project and is not affiliated with X Corp. It does not use X trademarks, proprietary assets or copied source code.
+> 本项目采用原创实现，参考现代微型博客产品的信息组织和交互惯例。它不是 X Corp 或 Telegram 的官方产品，不使用其商标、专有素材或未经授权的源代码。
 
-## Product principles
+## 项目定位
 
-1. **A public-facing personal site and a private workbench in one system.**
-2. **Five content spaces:** 思想、教育、文化、综合事务、图书馆.
-3. **Text-first navigation:** all primary sections have readable labels; no icon-only section navigation.
-4. **Responsive first:** desktop three-column composition; compact tablet layout; mobile single-column feed with labelled navigation.
-5. **Privacy by default:** profile fields, dates, certificates, contact methods and files must have independent visibility controls before public release.
-6. **Content administration without coding:** the long-term OA editor uses structured forms, previews, approval, version history and a recycle bin—not arbitrary HTML/JavaScript editing.
-7. **Static hosting, managed backend:** GitHub Pages serves the browser application; Supabase handles identity, database, storage and privileged Edge Functions.
+UL’s Blog 不只是一个个人介绍页，也不是单一的博客。它希望把公开展示、知识整理、学习资源、项目事务和个人办公入口整合到同一个站点中。
 
-## Interface
+设计原则：
 
-- Black canvas, white primary text and restrained grey secondary text.
-- Desktop three-column layout: left navigation, central feed, right discovery/sidebar.
-- Mobile layout prioritizes the central feed and text-labelled bottom navigation.
-- White UL mark on black, shared by favicon, opening screen and account avatar.
-- Opening sequence: UL remains still for 1 second, enlarges during the next 1 second, then reveals the site. Reduced-motion preferences are respected.
-- No icon-only labels for major sections.
+1. **首页即个人主页。** 进入网站首先看到个人介绍、重要日期、日历、经历、荣誉、网站地图和公开联系方式。
+2. **内容分区清楚。** 主导航使用文字标签；桌面端采用三栏信息布局，移动端改为单栏信息流与底部导航。
+3. **X 式黑白视觉。** 黑色主背景、白色文字、灰色辅助信息、细分隔线和克制的动效；不以图标代替主要栏目名称。
+4. **移动端优先兼容。** 不依赖特殊字体图标；主要操作支持触屏、键盘和窄屏。
+5. **隐私默认谨慎。** 个人资料、纪念日、证书、联系方式和文件必须经过公开范围确认。
+6. **管理不要求写代码。** OA 管理工作区逐步采用结构化表单、预览、审核、版本记录和回收站。
+7. **静态前端与受控后端分离。** GitHub Pages 只提供静态页面；Supabase 负责身份认证、数据库、存储与受保护的 Edge Functions。
 
-## Site map
+## 网站栏目
 
-The complete planned page tree is maintained in [docs/INFORMATION-ARCHITECTURE.md](docs/INFORMATION-ARCHITECTURE.md).
-
-| Main space | Scope |
+| 栏目 | 主要内容 |
 | --- | --- |
-| 首页 | Personal overview, public timeline, profile, important dates, honors, site map and contact links |
-| 思想 | Overall thought and spiritual core; Chinese traditional thought and classic texts |
-| 教育 | Primary, secondary, higher and continuing education |
-| 文化 | Chaoshan culture; entertainment and creative work |
-| 综合事务 | Enterprise services, personal development and integrated services |
-| 图书馆 | Knowledge database, research references and download center |
-| OA 系统 | Account, publishing, profile/content management, review and administration |
+| 首页 | 个人介绍、日历、重要日期/倒计时、教育经历、荣誉、网站地图、联系方式、最近动态 |
+| 思想 | 总体思想与精神内核、中华优秀思想、经典阅读与个人思考 |
+| 教育 | 小学教育、中学教育、高等教育、继续教育、课程、科研训练和竞赛信息 |
+| 文化 | 潮汕文化、文旅与智慧课程、音乐发行、写作、影像和知识产权记录 |
+| 综合事务 | 企业建设、个人发展、综合服务和项目事务 |
+| 下载中心 | 办公软件、科研工具、创作工具和获得授权的个人分享资源 |
+| 图书馆 | 知识数据库、期刊文献、开放资源、阅读笔记与个人知识索引 |
+| 管理后台 | 仅所有者和获授权管理员可见；OA 管理能力整合在此，不作为普通公开栏目 |
 
-Each major section is intended to contain its own separately addressable subpages. The current deployed frontend is an initial feed-and-navigation foundation; the complete module-specific pages and full visual OA CMS remain staged work and are not represented as finished features.
+详细页面树与内容边界见 [网站信息架构](docs/INFORMATION-ARCHITECTURE.md)。
 
-## Personal profile source
+## 首页内容来源与公开范围
 
-The profile content is based on the user's supplied presentation, **《灵感渲染图.pptx》**, including:
-- Public name and English project identity.
-- Personal introduction and self-description.
-- Education history and personal motto.
-- Important dates, honors, site map and contact section.
+首页的个人介绍与栏目结构参考用户提供的《灵感渲染图.pptx》及其后续设计资料。包括：
 
-The presentation is the content source, not a blanket publication authorization. Date of birth, detailed school history, company roles, private contact methods, social QR codes and certificate originals must each have an explicit visibility decision. Original PPT images should be extracted and reviewed before being added to the public repository; no replacement stock or generated portrait should be substituted for an original personal photo.
+- “一份爱，一生情”主题与个人姓名、英文项目名；
+- 个人简介、身份/兴趣介绍、教育经历与个人格言；
+- 重要日期、倒计时、荣誉证书；
+- 网站地图、联系方式与版权信息。
 
-## Current implementation
+PPT 是内容来源，不代表所有字段都必须公开。出生日期、详细学校经历、企业任职、私人邮箱、社交二维码和证书原件等信息应逐项确认后再公开。未配置的社交账号不会以虚构链接代替。
 
-- `index.html`: app shell, labelled navigation, feed, dialogs and forms.
-- `assets/site.css`: black visual system, responsive layout and opening animation.
-- `assets/site.js`: routing, feed rendering, Supabase client, auth entry points and basic post actions.
-- `assets/ul-mark.svg`: UL monochrome mark.
-- `.github/workflows/pages.yml`: GitHub Pages build and deployment workflow.
-- `404.html`: static-host fallback.
+## 视觉与交互
 
-### Current functional baseline
+- 黑色画布、白色 UL 标识和文字优先导航。
+- 桌面端三栏布局：左侧栏目导航、中间主要内容、右侧辅助信息。
+- 手机端单栏内容，底部采用带文字的导航。
+- 启动动画：黑底白色 UL 静止约 1 秒，随后放大约 1 秒，再进入网站；尊重系统减少动态效果设置。
+- 公开内容以信息流形式呈现；后续可扩展评论、回复、收藏、通知和私信等社交功能。
 
-- Public feed reads published public posts.
-- Signed-in users can publish posts to one of the five spaces.
-- Basic profile, date and award side panels.
-- Login, sign-up, passwordless email sign-in, password recovery, email change and reauthentication UI.
-- Owner/admin invitation entry point backed by the deployed `invite-user` Edge Function.
-- Supabase RLS is enabled on the existing public tables and storage object access is policy-controlled.
+## 技术架构
 
-### Not yet a complete production OA
+- **Frontend:** HTML, CSS, JavaScript
+- **Auth / Database / Storage:** Supabase
+- **Static hosting:** GitHub Pages
+- **CI/CD:** GitHub Actions
+- **Public browser key:** Supabase Publishable Key only
 
-The following must not be treated as complete until implemented and tested:
-- Full visual CMS for all profile fields, home content, awards, dates, contact links and module pages.
-- Independent public/member/private visibility and approval workflow for every content type.
-- Draft review, version history, rollback and recycle bin.
-- Full member, role and delegated-admin management UI.
-- Complete page tree and individual subpages for every planned subsection.
-- File upload/download interface, document preview and resource catalogue.
-- Calendar with verified lunar, solar-term and official holiday data.
-- Full audit-log write path and tamper-resistant operational logging.
-- PWA installation and native Android/iOS/desktop packages.
+GitHub Pages 不运行私有 Node 服务，也不能隐藏浏览器端配置。所有访问控制必须由 Supabase RLS 和经过验证的 Edge Functions 实施。
 
-## Supabase configuration
+## Authentication 六项流程
 
-Project ref: `wzpysyebbhordwkfwmaw`
+前端提供以下账户入口，正式启用还依赖 Supabase Dashboard 的 Auth URL、邮件模板、邮件发送服务和真实邮箱测试：
 
-Project URL: `https://wzpysyebbhordwkfwmaw.supabase.co`
+1. Confirm sign up — 注册后确认邮箱。
+2. Invite user — 由所有者/管理员邀请成员，调用受保护的 `invite-user` Edge Function。
+3. Magic link or OTP — 邮件登录链接或一次性验证码。
+4. Change email address — 修改邮箱并按项目设置完成验证。
+5. Reset password — 邮件找回并设置新密码。
+6. Reauthentication — 敏感操作前重新验证身份。
 
-The browser uses the **publishable** key only. Publishable keys are designed for public clients; they are not authorization. Authorization must be enforced by RLS and server-side Edge Functions.
+配置和验收清单见 [Authentication 与安全说明](docs/SECURITY-AUTH.md)。
 
-Never put any of the following in this repository or browser bundle:
-- Supabase secret API key.
-- Legacy `service_role` key.
-- Database password.
-- SMTP credentials.
-- Personal access tokens or private signing secrets.
+## Supabase 当前状态
 
-The current schema includes `profiles`, `site_roles`, `posts`, `resources`, `awards`, `important_dates`, `site_settings` and `audit_logs`. RLS is enabled. Review all policies whenever new tables, views, RPCs or storage buckets are added.
+项目 Ref：`wzpysyebbhordwkfwmaw`
 
-## Authentication: six requested flows
+Project URL：`https://wzpysyebbhordwkfwmaw.supabase.co`
 
-The frontend includes entry points for all six flows, but a complete authentication launch also requires project-level Auth configuration, email templates, redirect allow-list settings and real inbox tests.
+目前已检查到的数据库表包括：
 
-1. **Confirm sign up** — registration requests email confirmation; the confirmation redirect must point back to this GitHub Pages site.
-2. **Invite user** — invitation is performed by the `invite-user` Edge Function after verifying the caller's JWT and `owner`/`admin` role.
-3. **Magic link or OTP** — passwordless email sign-in supports the link/code experience.
-4. **Change email address** — authenticated account change requires reauthentication and email verification according to the project's setting.
-5. **Reset password** — recovery email returns to the site and opens the new-password form.
-6. **Reauthentication** — a reauthentication nonce is required before sensitive account changes.
+- `profiles`
+- `site_roles`
+- `posts`
+- `resources`
+- `awards`
+- `important_dates`
+- `site_settings`
+- `audit_logs`
 
-See [docs/SECURITY-AUTH.md](docs/SECURITY-AUTH.md) for the dashboard checklist and acceptance tests. The available project connector does not expose the hosted Auth dashboard's email-template and URL-configuration controls; those dashboard settings still require owner-side verification.
+上述公开 schema 表已启用 RLS。Storage 当前有 avatars、banners、certificates、documents、resources 等桶，其中证书、文档和资源桶为私有桶。后续新增表、视图、RPC 或存储策略时，必须逐项检查权限。
 
-## GitHub Pages deployment
+当前检测到一个已登记角色为 `member`。这不等于已完成站点所有者引导；首次正式登录后，必须确认该账号确属站点所有者，再授予 `owner` 角色。不能仅凭前端隐藏按钮作为权限保护。
 
-The repository includes a GitHub Actions workflow that validates `assets/site.js`, uploads the static site and deploys it to Pages.
+### 密钥安全
 
-1. Open repository **Settings → Pages**.
-2. Set **Build and deployment → Source** to **GitHub Actions**.
-3. Push to `main` or run the Pages workflow manually from **Actions**.
-4. Confirm the deployment job is green before using the public URL.
+浏览器只使用 Publishable Key。严禁提交或公开：
 
-GitHub Pages is static hosting. It cannot run a private Node server or hide secrets in runtime environment variables. Supabase supplies backend capabilities.
+- Supabase Secret API Key；
+- 旧版 `service_role` key；
+- 数据库密码；
+- SMTP 凭据；
+- GitHub Personal Access Token 或其他私密令牌。
 
-## Security and privacy
+## GitHub Pages 部署
 
-- RLS on all exposed tables; ownership checks must accompany authenticated-role checks.
-- Never authorize using user-editable `user_metadata`.
-- Keep privileged work in Edge Functions or carefully scoped database policies.
-- Keep private files in private Storage buckets and issue short-lived signed URLs when needed.
-- Apply validation, rate limits and audit events to privileged operations.
-- Use reauthentication and, where practical, MFA for sensitive operations.
-- Public repository and Pages content are public. Never commit personal documents, original certificate scans, private QR codes or private contact details without an explicit publication decision.
-- No website can guarantee absolute protection from intrusion, tampering or AI scraping. The project aims to reduce attack surface and make unauthorized changes detectable and recoverable.
+仓库已配置 `.github/workflows/pages.yml`：
 
-## Multi-device roadmap
+- 推送到 `main` 后触发构建与部署；
+- 先检查浏览器 JavaScript 语法；
+- 上传静态站点并发布到 GitHub Pages。
 
-1. **Web / PWA:** establish the complete responsive web experience first.
-2. **Android / iOS:** package the stable web application with platform-specific secure storage, notifications and file access where needed.
-3. **Windows / macOS:** desktop wrapper after the web workflows are stable.
-4. **ISO:** a separate offline/live environment project; it is not a normal website package and requires a defined boot, storage, update and recovery model.
+仓库 Settings → Pages 的 Source 应选择 **GitHub Actions**。只有 Actions 的 build 和 deploy 均成功，才可认定该版本已上线。
 
-All clients should reuse the same Supabase identity, data model and authorization policies.
+## 安全与合规边界
 
-## Development and release policy
+- RLS 必须结合所有权或角色判断，不能只写“已登录即可访问”。
+- 授权角色不得保存在可由用户自行修改的 user_metadata 中。
+- 邀请、角色变更和其他特权操作必须在受保护的 Edge Function 中执行。
+- 私有文件必须使用私有 Storage bucket，并按需生成短时签名链接。
+- 审计日志不能由普通用户任意伪造；高权限操作应由受信任的服务端记录。
+- 不镜像或分发未经授权的付费数据库、商业软件、游戏本体或受版权保护资源。
+- 不承诺“绝对防入侵”或“绝对防篡改”；目标是最小权限、输入校验、RLS、审计、备份、恢复和持续测试。
 
-- Keep the current black X-inspired visual direction unless the owner explicitly approves a visual revision.
-- Preserve the UL identity and readable text navigation.
-- Do not publish unreviewed personal information.
-- Keep package and CDN versions pinned; test changes before release.
-- Document unfinished functionality honestly; do not display mock data as real records.
+## 分阶段建设
 
-## Copyright
+- **第一阶段：** 黑白 X 式响应式前端、UL 启动动画、个人主页、六大内容栏目、Supabase 基础认证。
+- **第二阶段：** 首页内容的可视化管理、日期/倒计时、荣誉、联系方式、个人资料公开控制。
+- **第三阶段：** 五大内容模块的详细子页面与资源目录。
+- **第四阶段：** 完整 OA：用户与角色管理、委派管理员、内容审核、版本历史、回收站、文件管理和审计。
+- **第五阶段：** RLS/Storage/Edge Function 安全审计、无障碍、性能与多设备测试。
+- **第六阶段：** PWA；随后再评估 Android/iOS App 与 Windows/macOS 桌面端。
+- **第七阶段：** ISO 或离线启动环境需单独定义需求，不作为普通网页打包。
 
-Copyright © 2026 UL’s Blog. All rights reserved.
+**UL’s Blog — A personal digital space for thoughts, learning, culture, work and knowledge.**
