@@ -24,7 +24,7 @@ function ensureSupabaseClient(){
 }
 const $=s=>document.querySelector(s);
 const names={home:'首页',education:'教育',culture:'文化',affairs:'综合事务',library:'图书馆',oa:'管理后台',downloads:'下载中心'};
-let managedPosts=[],sitePages=[],trashedPages=[],siteBrand={name:'UL’s Blog',logoUrl:'',splashScale:2,splashDuration:2},currentPage=null,pageListPage=1,pageListSize=5,pageEditorBlocks=[],contentChannel=null,lastContentSync=0,contentRefreshPromise=null;let currentView='home',currentUser=null,currentRole='guest',posts=[],publicDates=[],publicAwards=[],adminDates=[],adminAwards=[],homePhotoUrl='',homeProfile={name:'吴兆宇',englishName:'Untholion Leen',motto:'一份爱，一生情',intro:'文名言自才，号玉兰居士，广东南澳人。',bio:'关注细胞生物学、合成生物学与制药工程相关学习，也持续整理传统文化、科研资料与个人项目。',quote:'学道知山泮水，惟以知为先，方从归之道。',education:[{period:'2025.09 — 至今',school:'天津仁爱学院',detail:'能源与化工学院 · 制药工程'},{period:'2022.09 — 2025.06',school:'汕头金南实验学校',detail:'中学阶段'},{period:'2019.09 — 2022.06',school:'汕头市广大实验学校',detail:'中学阶段'},{period:'2013.09 — 2019.06',school:'后宅镇中心小学',detail:'小学阶段'}]},socialLinks=[{platform:'github',name:'GitHub',url:'https://github.com/untholionleen',icon_url:'',is_public:true}],toastTimer,authTab='signin',reauthenticatedAt=0,reauthNonce='',reauthPending=false,magicSent=false,recoveryDialogOpened=false;
+let managedPosts=[],sitePages=[],trashedPages=[],siteBrand={name:'UL’s Blog',logoUrl:'',splashScale:2,splashDuration:2},currentPage=null,pageListPage=1,pageListSize=5,pageEditorBlocks=[],contentChannel=null,lastContentSync=0,contentRefreshPromise=null;let currentView='home',currentUser=null,currentRole='guest',posts=[],publicDates=[],publicAwards=[],adminDates=[],adminAwards=[],homePhotoUrl='',homeProfile={name:'吴兆宇',englishName:'Untholion Leen',motto:'一份爱，一生情',intro:'文名言自才，号玉兰居士，广东南澳人。',bio:'关注细胞生物学、合成生物学与制药工程相关学习，也持续整理传统文化、科研资料与个人项目。',quote:'学道知山泮水，惟以知为先，方从归之道。',education:[{period:'2025.09 — 至今',school:'天津仁爱学院',detail:'能源与化工学院 · 制药工程'},{period:'2022.09 — 2025.06',school:'汕头金南实验学校',detail:'中学阶段'},{period:'2019.09 — 2022.06',school:'汕头市广大实验学校',detail:'中学阶段'},{period:'2013.09 — 2019.06',school:'后宅镇中心小学',detail:'小学阶段'}]},socialLinks=[{platform:'github',name:'GitHub',url:'https://github.com/untholionleen',icon_url:'',is_public:true}],toastTimer,authTab='signin',reauthenticatedAt=0,reauthNonce='',reauthPending=false,magicSent=false,recoveryDialogOpened=false,recoveryMode='recovery';
 const say=(msg)=>{const el=$('#toast');el.textContent=msg;el.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),2800)};
 const escapeHTML=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const dateText=s=>{if(!s)return'';const d=new Date(s+'T00:00:00');return Number.isNaN(d.getTime())?s:new Intl.DateTimeFormat('zh-CN',{year:'numeric',month:'2-digit',day:'2-digit'}).format(d)};
@@ -39,13 +39,125 @@ function shareEndpoint(kind,params){
  return url.toString();
 }
 async function shareLink(title,url){const target=new URL(url,location.href).href;try{if(navigator.share){await navigator.share({title:title||siteBrand.name,text:title||siteBrand.name,url:target});return;}if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(target);say('分享链接已复制');return;}window.prompt('复制此链接分享：',target);}catch(error){if(error?.name!=='AbortError')say('分享失败：'+error.message);}}
-async function renderSharedPost(id){const box=$('#timeline');box.innerHTML='<div class="loading-state">正在读取分享内容…</div>';const {data,error}=await db.from('posts').select('id,section,title,body,created_at,published_at,visibility,status').eq('id',id).eq('visibility','public').eq('status','published').maybeSingle();if(error||!data){box.innerHTML='<div class="empty-state"><h2>这条记录暂时无法访问</h2><p>它可能已被撤回，或不再公开。</p></div>';return;}box.innerHTML='<header class="feed-header"><h1>'+escapeHTML(data.title||'分享记录')+'</h1><p>'+escapeHTML(names[data.section]||'UL’s Blog')+' · '+dateText((data.published_at||data.created_at||'').slice(0,10))+'</p><button class="pill-outline" data-share-url="'+escapeHTML(shareEndpoint('post',{id:data.id}))+'" data-share-title="'+escapeHTML(data.title||'UL’s Blog')+'">分享这条记录</button></header>'+postCard(data);wireButtons();}
+async function renderSharedPost(id){const box=$('#timeline');box.innerHTML='<div class="loading-state">正在读取分享内容…</div>';const {data,error}=await db.from('posts').select('id,section,title,body,content_html,attachments,created_at,published_at,visibility,status').eq('id',id).eq('visibility','public').eq('status','published').maybeSingle();if(error||!data){box.innerHTML='<div class="empty-state"><h2>这条记录暂时无法访问</h2><p>它可能已被撤回，或不再公开。</p></div>';return;}box.innerHTML='<header class="feed-header"><h1>'+escapeHTML(data.title||'分享记录')+'</h1><p>'+escapeHTML(names[data.section]||'UL’s Blog')+' · '+dateText((data.published_at||data.created_at||'').slice(0,10))+'</p><button class="pill-outline" data-share-url="'+escapeHTML(shareEndpoint('post',{id:data.id}))+'" data-share-title="'+escapeHTML(data.title||'UL’s Blog')+'">分享这条记录</button></header>'+postCard(data);wireButtons();}
 async function renderSharedMedia(code){const box=$('#timeline');box.innerHTML='<div class="loading-state">正在读取分享资源…</div>';const {data,error}=await db.from('media_assets').select('id,title,public_url,mime_type,file_size,media_kind,share_code,caption').eq('share_code',code).eq('is_public',true).is('deleted_at',null).maybeSingle();if(error||!data){box.innerHTML='<div class="empty-state"><h2>分享资源不存在或已撤回</h2><p>请确认链接是否完整。</p></div>';return;}let preview='';if(data.media_kind==='image')preview='<img class="shared-media-preview" src="'+escapeHTML(data.public_url)+'" alt="'+escapeHTML(data.title)+'">';else if(data.media_kind==='video')preview='<video class="shared-media-preview" controls playsinline preload="metadata" src="'+escapeHTML(data.public_url)+'"></video>';else if(data.media_kind==='audio')preview='<audio controls src="'+escapeHTML(data.public_url)+'"></audio>';else preview='<a class="page-action-button" href="'+escapeHTML(data.public_url)+'" target="_blank" rel="noopener noreferrer" download>下载 / 打开文件</a>';box.innerHTML='<header class="feed-header"><span class="eyebrow">UL’S BLOG · SHARED RESOURCE</span><h1>'+escapeHTML(data.title)+'</h1><p>'+escapeHTML(data.caption||data.mime_type)+' · '+Math.ceil(data.file_size/1024)+' KB</p><div class="page-header-actions"><button class="pill-outline" data-share-url="'+escapeHTML(shareEndpoint('media',{code:data.share_code}))+'" data-share-title="'+escapeHTML(data.title)+'">分享短链接</button><a class="pill-outline" href="'+escapeHTML(data.public_url)+'" target="_blank" rel="noopener noreferrer">打开原文件</a></div></header><section class="content-block shared-media-view">'+preview+'</section>';wireButtons();}
-function postCard(p){const section=names[p.section]||sitePages.find(page=>page.slug===p.section)?.title||'记录';return '<article class="post"><img class="avatar" src="./assets/ul-mark.svg?v=7" alt="UL"><div class="post-content"><div class="post-meta"><strong>UL’s Blog</strong><small>@untholionleen · '+dateText((p.published_at||p.created_at||'').slice(0,10))+'</small></div><div class="post-category">'+section+'</div>'+(p.title?'<h3>'+escapeHTML(p.title)+'</h3>':'')+'<div class="post-body">'+escapeHTML(p.body)+'</div><div class="post-foot"><button type="button" data-share="'+escapeHTML(p.id)+'">分享链接</button></div></div></article>';}
+function richEditorMarkup(key){
+ return '<div class="rich-editor-shell"><div class="rich-editor-toolbar" data-editor-toolbar="'+key+'">'+
+ '<button type="button" data-editor-command="bold"><b>B</b></button><button type="button" data-editor-command="italic"><i>I</i></button><button type="button" data-editor-command="underline"><u>U</u></button>'+
+ '<button type="button" data-editor-command="formatBlock" data-editor-value="H2">标题</button><button type="button" data-editor-command="insertUnorderedList">项目符号</button><button type="button" data-editor-command="insertOrderedList">编号</button><button type="button" data-editor-command="formatBlock" data-editor-value="BLOCKQUOTE">引用</button>'+
+ '<button type="button" data-editor-action="link">插入链接</button><button type="button" data-editor-action="math">LaTeX 公式</button><button type="button" data-editor-action="image">插入图片</button><button type="button" data-editor-action="file">上传附件</button>'+
+ '<input type="file" hidden accept="image/jpeg,image/png,image/webp,image/gif" data-editor-file="image" data-editor-key="'+key+'"><input type="file" hidden multiple data-editor-file="attachment" data-editor-key="'+key+'"></div>'+
+ '<div id="'+key+'-editor" class="rich-editor" data-rich-editor="'+key+'" contenteditable="true" role="textbox" aria-multiline="true" data-placeholder="在这里编辑正文。支持排版、图片、LaTeX 公式和文件附件……"></div>'+
+ '<div id="'+key+'-attachments" class="rich-attachment-list"></div><p class="form-note">支持标题、粗体、斜体、列表、引用、链接、图片、LaTeX 公式和文件附件。公开发布的附件会随文章一同公开。</p></div>';
+}
+const postEditorAttachments={compose:[],managed:[]};
+function sanitizeRichHtml(input){
+ const doc=new DOMParser().parseFromString(String(input||''),'text/html');
+ const allowed=new Set(['P','BR','H2','H3','H4','STRONG','B','EM','I','U','UL','OL','LI','BLOCKQUOTE','A','IMG','SPAN','DIV','PRE','CODE','SUP','SUB','HR']);
+ const blocked=new Set(['SCRIPT','STYLE','IFRAME','OBJECT','EMBED','SVG','MATH','VIDEO','AUDIO','FORM','INPUT','BUTTON']);
+ const walk=parent=>{
+  [...parent.childNodes].forEach(node=>{
+   if(node.nodeType===Node.COMMENT_NODE){node.remove();return;}
+   if(node.nodeType!==Node.ELEMENT_NODE)return;
+   const tag=node.tagName;
+   if(blocked.has(tag)){node.remove();return;}
+   if(!allowed.has(tag)){node.replaceWith(...node.childNodes);return;}
+   [...node.attributes].forEach(attr=>{
+    const name=attr.name.toLowerCase(),value=attr.value;
+    if(name==='href'&&tag==='A'){
+     if(!/^(https:\/\/|http:\/\/|mailto:)/i.test(value))node.removeAttribute(attr.name);
+     else {node.setAttribute('target','_blank');node.setAttribute('rel','noopener noreferrer');}
+    }else if(name==='src'&&tag==='IMG'){
+     if(!/^https:\/\//i.test(value))node.removeAttribute(attr.name);
+     else {node.setAttribute('loading','lazy');node.setAttribute('draggable','false');}
+    }else if((name==='alt'||name==='title')&&(tag==='IMG'||tag==='A'||tag==='SPAN')){}
+    else if(name==='class'&&tag==='SPAN'&&['math-inline','math-display'].includes(value)){}
+    else node.removeAttribute(attr.name);
+   });
+   walk(node);
+  });
+ };
+ walk(doc.body);
+ return doc.body.innerHTML;
+}
+function postPlainText(html){
+ const doc=new DOMParser().parseFromString(String(html||''),'text/html');
+ return (doc.body.innerText||doc.body.textContent||'').replace(/\u00a0/g,' ').trim();
+}
+function safeDownloadUrl(url,name){
+ try{const u=new URL(url);if(u.protocol!=='https:')return '';u.searchParams.set('download',name||'attachment');return u.href;}catch{return '';}
+}
+function renderAttachmentList(items){
+ if(!Array.isArray(items)||!items.length)return '';
+ return '<div class="post-attachments"><b>附件</b>'+items.map(file=>{
+  const url=safeDownloadUrl(file.url,file.name);if(!url)return '';
+  const size=file.size?(' · '+(file.size/1024/1024>=1?(file.size/1024/1024).toFixed(1)+' MB':Math.max(1,Math.round(file.size/1024))+' KB')):'';
+  return '<a href="'+escapeHTML(url)+'" target="_blank" rel="noopener noreferrer" download><span>↧</span>'+escapeHTML(file.name||'下载附件')+'<small>'+escapeHTML(file.type||'文件')+size+'</small></a>';
+ }).join('')+'</div>';
+}
+function renderPostContent(post){
+ const html=post.content_html?sanitizeRichHtml(post.content_html):escapeHTML(post.body||'').replace(/\n/g,'<br>');
+ return html+renderAttachmentList(post.attachments);
+}
+function renderRichAttachmentList(key){
+ const box=$('#'+key+'-attachments');if(!box)return;
+ box.innerHTML=(postEditorAttachments[key]||[]).map((file,i)=>'<div class="rich-attachment-chip"><span>📎 '+escapeHTML(file.name)+'</span><small>'+Math.max(1,Math.round((file.size||0)/1024))+' KB</small><button type="button" data-attachment-remove="'+i+'" data-attachment-key="'+key+'" aria-label="移除附件">×</button></div>').join('');
+ box.querySelectorAll('[data-attachment-remove]').forEach(btn=>btn.onclick=()=>{postEditorAttachments[key].splice(Number(btn.dataset.attachmentRemove),1);renderRichAttachmentList(key);});
+}
+async function uploadPostAsset(file,key,isImage){
+ if(!file||!currentUser)throw new Error('请先登录后上传文件');
+ const imageTypes=['image/jpeg','image/png','image/webp','image/gif'];
+ const allowed=[...imageTypes,'application/pdf','application/zip','application/x-zip-compressed','application/vnd.openxmlformats-officedocument.wordprocessingml.document','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','application/vnd.openxmlformats-officedocument.presentationml.presentation','application/msword','application/vnd.ms-excel','application/vnd.ms-powerpoint','text/plain','text/csv','audio/mpeg','audio/mp4','video/mp4','video/webm'];
+ if(!allowed.includes(file.type))throw new Error('暂不支持此文件格式');
+ if(file.size>(isImage?15:100)*1024*1024)throw new Error(isImage?'图片不能超过 15 MB':'附件不能超过 100 MB');
+ const safeName=file.name.replace(/[^\w.\-\u4e00-\u9fff]/g,'_').slice(-100)||'file';
+ const ext=(safeName.split('.').pop()||'bin').toLowerCase().replace(/[^a-z0-9]/g,'')||'bin';
+ const path=currentUser.id+'/posts/'+Date.now()+'-'+Math.random().toString(36).slice(2,8)+'.'+ext;
+ const {error}=await db.storage.from('site-media').upload(path,file,{upsert:false,contentType:file.type,cacheControl:'3600'});
+ if(error)throw error;
+ const url=db.storage.from('site-media').getPublicUrl(path).data.publicUrl;
+ if(isImage){
+  const editor=$('#'+key+'-editor');editor.focus();
+  document.execCommand('insertHTML',false,'<p><img src="'+escapeHTML(url)+'" alt="'+escapeHTML(safeName)+'"></p><p><br></p>');
+ }else{
+  postEditorAttachments[key]=postEditorAttachments[key]||[];
+  postEditorAttachments[key].push({name:safeName,url,path,type:file.type,size:file.size});
+  renderRichAttachmentList(key);
+ }
+}
+function wireRichEditor(key){
+ const toolbar=document.querySelector('[data-editor-toolbar="'+key+'"]'),editor=$('#'+key+'-editor');
+ if(!toolbar||!editor||toolbar.dataset.wired==='yes')return;
+ toolbar.dataset.wired='yes';
+ toolbar.addEventListener('click',event=>{
+  const button=event.target.closest('button');if(!button)return;
+  const command=button.dataset.editorCommand,action=button.dataset.editorAction;
+  if(command){editor.focus();document.execCommand(command,false,button.dataset.editorValue||null);return;}
+  if(action==='image'){toolbar.querySelector('[data-editor-file="image"]').click();return;}
+  if(action==='file'){toolbar.querySelector('[data-editor-file="attachment"]').click();return;}
+  if(action==='link'){const url=prompt('请输入 HTTPS 链接：','https://');if(url&&/^https:\/\//i.test(url)){editor.focus();document.execCommand('createLink',false,url);}else if(url)say('链接必须以 HTTPS 开头');return;}
+  if(action==='math'){const formula=prompt('输入 LaTeX 公式内容（不需要输入美元符号）：','E=mc^2');if(formula){editor.focus();document.execCommand('insertText',false,'\\('+formula+'\\)');}return;}
+ });
+ toolbar.querySelectorAll('[data-editor-file]').forEach(input=>input.addEventListener('change',async()=>{
+  const files=[...(input.files||[])];if(!files.length)return;
+  const isImage=input.dataset.editorFile==='image';
+  for(const file of files){try{await uploadPostAsset(file,key,isImage);say(isImage?'图片已插入正文':'附件已添加到文章');}catch(error){say('上传失败：'+error.message);}}
+  input.value='';
+ }));
+}
+function typesetPostMath(){
+ if(window.MathJax?.typesetPromise){const nodes=[...document.querySelectorAll('.post-body')];if(nodes.length)window.MathJax.typesetPromise(nodes).catch(error=>console.warn('LaTeX render:',error));}
+}
+
+function postCard(p){
+ const section=names[p.section]||sitePages.find(page=>page.slug===p.section)?.title||'记录';
+ const html=renderPostContent(p);setTimeout(typesetPostMath,0);
+ return '<article class="post"><img class="avatar" src="./assets/ul-mark.svg?v=7" alt="UL"><div class="post-content"><div class="post-meta"><strong>UL’s Blog</strong><small>@untholionleen · '+dateText((p.published_at||p.created_at||'').slice(0,10))+'</small></div><div class="post-category">'+escapeHTML(section)+'</div>'+(p.title?'<h3>'+escapeHTML(p.title)+'</h3>':'')+'<div class="post-body">'+html+'</div><div class="post-foot"><button type="button" data-share="'+escapeHTML(p.id)+'">分享链接</button></div></div></article>';
+}
 function intro(view){const info={education:['教育','保存课程笔记、学习方法、科研训练与成长轨迹。'],culture:['文化','整理阅读、古文、潮汕文化、艺术与创作。'],affairs:['综合事务','管理项目进展、计划安排、生活事务与工作记录。'],library:['图书馆','收纳文献、书籍、资料、链接与个人知识索引。']}[view];return '<header class="feed-header"><h1>'+info[0]+'</h1><p>'+info[1]+'</p></header>';}
 async function fetchPosts(){
  if(!db){posts=[];return posts;}
- const columns='id,author_id,section,title,body,created_at,published_at,visibility,status';
+ const columns='id,author_id,section,title,body,content_html,attachments,cover_url,created_at,published_at,visibility,status';
  const {data,error}=await db.from('posts').select(columns)
   .eq('visibility','public').eq('status','published')
   .order('published_at',{ascending:false,nullsFirst:false})
@@ -91,19 +203,27 @@ function calendarMarkup(){
 }
 function homeMarkup(){
  const education=Array.isArray(homeProfile.education)?homeProfile.education:[];
- const dates=publicDates.filter(d=>d.is_public!==false).slice(0,3).map(d=>{const n=Math.ceil((new Date(d.event_date+'T00:00:00')-new Date(new Date().toDateString()))/86400000);return '<article class="countdown-card"><small>'+escapeHTML(d.title)+'</small><strong>'+Math.max(0,n)+'</strong><span>天</span><p>'+escapeHTML(d.description||dateText(d.event_date))+'</p></article>';}).join('');
- const awards=publicAwards.filter(a=>a.is_public!==false).slice(0,6).map(a=>'<article class="award-card">'+(a.image_path&&/^https:\/\//i.test(a.image_path)?'<img src="'+escapeHTML(a.image_path)+'" alt="'+escapeHTML(a.title)+'">':'')+'<b>'+escapeHTML(a.title)+'</b><small>'+escapeHTML(a.issuer||'')+(a.awarded_on?' · '+dateText(a.awarded_on):'')+'</small>'+(a.description?'<p>'+escapeHTML(a.description)+'</p>':'')+'</article>').join('');
- const sections=[['教育','课程学习、科研训练与竞赛规划','education'],['文化','潮汕文化、阅读与文娱创作','culture'],['综合事务','个人发展、项目与综合服务','affairs'],['下载中心','办公软件、科研工具与授权资源','downloads'],['图书馆','文献、知识数据库与个人资料','library']];sitePages.filter(p=>p.is_public&&p.show_in_nav&&!p.parent_id).forEach(p=>sections.push([p.title,p.summary||'更多内容',p.slug]));
+ const dates=publicDates.filter(d=>d.is_public!==false).slice(0,3).map(d=>{
+  const n=Math.ceil((new Date(d.event_date+'T00:00:00')-new Date(new Date().toDateString()))/86400000);
+  return '<article class="countdown-card"><small>'+escapeHTML(d.title)+'</small><strong>'+Math.max(0,n)+'</strong><span>天</span><p>'+escapeHTML(d.description||dateText(d.event_date))+'</p></article>';
+ }).join('');
+ const awards=publicAwards.filter(a=>a.is_public!==false).slice(0,6).map(a=>
+  '<article class="award-card">'+(a.image_path&&/^https:\/\//i.test(a.image_path)?'<div class="award-image-guard" aria-label="证书图片受保护展示"><img src="'+escapeHTML(a.image_path)+'" alt="'+escapeHTML(a.title)+'" draggable="false" loading="lazy"><span class="award-watermark" aria-hidden="true">UL’s Blog · Untholion Leen</span></div>':'')+
+  '<b>'+escapeHTML(a.title)+'</b><small>'+escapeHTML(a.issuer||'')+(a.awarded_on?' · '+dateText(a.awarded_on):'')+'</small>'+(a.description?'<p>'+escapeHTML(a.description)+'</p>':'')+'</article>'
+ ).join('');
+ const sections=[['教育','课程学习、科研训练与竞赛规划','education'],['文化','潮汕文化、阅读与创作','culture'],['综合事务','个人发展、项目与综合服务','affairs'],['下载中心','办公软件、科研工具与授权资源','downloads'],['图书馆','文献、知识数据库与个人资料','library']];
+ sitePages.filter(p=>p.is_public&&p.show_in_nav&&!p.parent_id).forEach(p=>sections.push([p.title,p.summary||'更多内容',p.slug]));
  const timeline=education.map(x=>'<div class="timeline-item"><time>'+escapeHTML(x.period||'')+'</time><b>'+escapeHTML(x.school||'')+'</b><span>'+escapeHTML(x.detail||'')+'</span></div>').join('');
- const sitemap=sections.map(s=>'<a href="#'+s[2]+'" data-view="'+s[2]+'"><b>'+s[0]+'</b><small>'+s[1]+'</small></a>').join('');
- const recent=posts.slice(0,5).map(postCard).join('');
- return '<section class="home-profile"><div class="home-profile-copy"><h1>'+escapeHTML(homeProfile.name||'吴兆宇')+'</h1><h2>'+escapeHTML(homeProfile.englishName||'Untholion Leen')+'</h2><p class="home-motto">“'+escapeHTML(homeProfile.motto||'')+'”</p><p>'+escapeHTML(homeProfile.intro||'')+'</p><p class="muted">'+escapeHTML(homeProfile.bio||'')+'</p></div>'+(homePhotoUrl?'<div class="home-profile-photo" aria-label="首页家庭合照"><img src="'+escapeHTML(homePhotoUrl)+'" alt="首页家庭合照"></div>':'<div class="home-profile-photo" aria-label="首页合照位置"><div class="photo-placeholder"><span>HOME · FAMILY</span><b>家庭影像</b></div></div>')+'</section>'+
- '<section class="content-block"><div class="section-heading"><div><span class="eyebrow">PERSONAL JOURNEY</span><h2>个人经历</h2></div></div><div class="home-education">'+timeline+'</div><p class="home-motto-line">'+escapeHTML(homeProfile.quote||'')+'</p></section>'+
+ const sitemap=sections.map(s=>'<a href="#'+escapeHTML(s[2])+'" data-view="'+escapeHTML(s[2])+'"><b>'+escapeHTML(s[0])+'</b><small>'+escapeHTML(s[1])+'</small></a>').join('');
+ const recent=posts.slice(0,8).map(postCard).join('');
+ const profile='<section class="home-profile"><div class="home-profile-copy"><h1>'+escapeHTML(homeProfile.name||'吴兆宇')+'</h1><h2>'+escapeHTML(homeProfile.englishName||'Untholion Leen')+'</h2><p class="home-motto">“'+escapeHTML(homeProfile.motto||'')+'”</p><p>'+escapeHTML(homeProfile.intro||'')+'</p><p class="muted">'+escapeHTML(homeProfile.bio||'')+'</p></div>'+(homePhotoUrl?'<div class="home-profile-photo" aria-label="首页家庭合照"><img src="'+escapeHTML(homePhotoUrl)+'" alt="首页家庭合照"></div>':'<div class="home-profile-photo" aria-label="首页合照位置"><div class="photo-placeholder"><span>HOME · FAMILY</span><b>家庭影像</b></div></div>')+'</section>';
+ const left='<div class="home-main-stack"><section class="content-block"><div class="section-heading"><div><span class="eyebrow">PERSONAL JOURNEY</span><h2>个人经历</h2></div></div><div class="home-education">'+timeline+'</div><p class="home-motto-line">'+escapeHTML(homeProfile.quote||'')+'</p></section>'+
  '<section class="content-block"><div class="section-heading"><div><span class="eyebrow">HONORS & AWARDS</span><h2>荣誉与成长</h2></div></div><div class="awards-gallery">'+(awards||'<p class="muted">暂无公开荣誉记录。</p>')+'</div></section>'+
- calendarMarkup()+
  '<section class="content-block"><div class="section-heading"><div><span class="eyebrow">IMPORTANT DATES</span><h2>重要日期 · 倒计时</h2></div><span class="muted">动态更新</span></div><div class="countdown-grid">'+(dates||'<p class="muted">暂无公开日期。</p>')+'</div></section>'+
- '<section class="content-block home-sitemap"><div class="section-heading"><div><span class="eyebrow">EXPLORE</span><h2>探索</h2></div><span class="muted">内容空间</span></div><div class="section-links">'+sitemap+'</div></section>'+
- '<section class="section-intro"><h2>最近记录</h2><p>来自各内容空间的最新公开发布</p></section>'+(recent||'<div class="empty-state"><h2>新的记录，正在等待被写下。</h2><p>欢迎浏览 UL’s Blog。</p><button class="pill-white" id="home-login">登录 / 注册</button></div>');
+ '<section class="content-block home-sitemap"><div class="section-heading"><div><span class="eyebrow">EXPLORE</span><h2>探索</h2></div><span class="muted">内容空间</span></div><div class="section-links">'+sitemap+'</div></section></div>';
+ const right='<aside class="home-side-stack">'+calendarMarkup()+
+ '<section class="content-block home-recent"><div class="section-heading"><div><span class="eyebrow">LATEST POSTS</span><h2>最新发布</h2></div><span class="muted">'+posts.length+' 条公开记录</span></div>'+(recent||'<div class="empty-state compact-empty"><p>新的记录，正在等待被写下。</p><button class="pill-white" id="home-login">登录 / 注册</button></div>')+'</section></aside>';
+ return profile+'<div class="home-grid">'+left+right+'</div>';
 }
 function downloadsMarkup(){
  const groups=[['办公软件','文档、表格、演示与协作工具'],['科研工具','数据分析、绘图、文献管理与实验辅助'],['创作工具','音视频剪辑、录屏与数字内容制作'],['游戏与模组','Steam 游戏库整理、Minecraft 模组与整合包'],['个人分享','由站点所有者上传并授权分享的文件']];
@@ -127,26 +247,18 @@ else{const list=posts.filter(p=>p.section===currentView);timeline.innerHTML=intr
 wireButtons();}
 
 function postAdminMarkup(){
- return `<div class="post-manager-shell">
-  <div class="post-manager-toolbar"><span id="post-manager-count" class="muted">正在读取内容…</span><button type="button" class="pill-outline" id="post-manager-reload">重新读取列表</button></div>
-  <div id="post-manager-list" class="post-manager-list"><p class="muted">正在读取文章与草稿…</p></div>
-  <form id="post-manager-form" class="social-editor hidden">
-   <input type="hidden" id="managed-post-id">
-   <label>文章标题<input id="managed-post-title" maxlength="180" placeholder="可留空"></label>
-   <label>所属栏目（小写英文、数字、连字符）<input id="managed-post-section" pattern="[a-z0-9][a-z0-9-]{1,79}" maxlength="80" required></label>
-   <label>正文<textarea id="managed-post-body" rows="8" maxlength="3000" required></textarea></label>
-   <label>发布状态<select id="managed-post-status"><option value="published">已发布</option><option value="draft">草稿 / 已撤回</option></select></label>
-   <label>可见范围<select id="managed-post-visibility"><option value="public">公开</option><option value="private">仅本人 / 管理员</option></select></label>
-   <div class="form-actions"><button class="pill-white" type="submit">保存修改</button><button class="pill-outline" type="button" id="managed-post-cancel">取消</button></div>
-  </form>
- </div>`;
+ return '<div class="post-manager-shell"><div class="post-manager-toolbar"><span id="post-manager-count" class="muted">正在读取内容…</span><button type="button" class="pill-outline" id="post-manager-reload">重新读取列表</button></div><div id="post-manager-list" class="post-manager-list"><p class="muted">正在读取文章与草稿…</p></div>'+
+ '<form id="post-manager-form" class="social-editor hidden"><input type="hidden" id="managed-post-id"><label>文章标题<input id="managed-post-title" maxlength="180" placeholder="可留空"></label><label>所属栏目（小写英文、数字、连字符）<input id="managed-post-section" pattern="[a-z0-9][a-z0-9-]{1,79}" maxlength="80" required></label>'+
+ '<label>正文编辑器</label>'+richEditorMarkup('managed')+
+ '<label>发布状态<select id="managed-post-status"><option value="published">已发布</option><option value="draft">草稿 / 已撤回</option></select></label><label>可见范围<select id="managed-post-visibility"><option value="public">公开</option><option value="private">仅本人 / 管理员</option></select></label>'+
+ '<div class="form-actions"><button class="pill-white" type="submit">保存修改</button><button class="pill-outline" type="button" id="managed-post-cancel">取消</button></div></form></div>';
 }
 async function renderPostAdminList(){
  const list=$('#post-manager-list'),count=$('#post-manager-count');
  if(!list||!db)return;
  list.innerHTML='<p class="muted">正在读取文章与草稿…</p>';
  try{
-  const {data,error}=await db.from('posts').select('id,author_id,section,title,body,created_at,updated_at,published_at,visibility,status').order('updated_at',{ascending:false}).limit(150).abortSignal(AbortSignal.timeout(7000));
+  const {data,error}=await db.from('posts').select('id,author_id,section,title,body,content_html,attachments,created_at,updated_at,published_at,visibility,status').order('updated_at',{ascending:false}).limit(150).abortSignal(AbortSignal.timeout(7000));
   if(error)throw error;
   managedPosts=data||[];
   if(count)count.textContent='共 '+managedPosts.length+' 条内容（最多显示最近 150 条）';
@@ -163,7 +275,7 @@ function wirePostManager(){
   const id=edit?.dataset.postEdit||toggle?.dataset.postToggle||del?.dataset.postDelete;
   const post=managedPosts.find(p=>p.id===id);if(!post)return;
   if(edit){
-   $('#managed-post-id').value=post.id;$('#managed-post-title').value=post.title||'';$('#managed-post-section').value=post.section||'education';$('#managed-post-body').value=post.body||'';$('#managed-post-status').value=post.status||'draft';$('#managed-post-visibility').value=post.visibility||'public';form.classList.remove('hidden');form.scrollIntoView({behavior:'smooth',block:'center'});return;
+   $('#managed-post-id').value=post.id;$('#managed-post-title').value=post.title||'';$('#managed-post-section').value=post.section||'education';$('#managed-post-status').value=post.status||'draft';$('#managed-post-visibility').value=post.visibility||'public';postEditorAttachments.managed=Array.isArray(post.attachments)?post.attachments.slice():[];$('#managed-editor').innerHTML=sanitizeRichHtml(post.content_html||escapeHTML(post.body||'').replace(/\n/g,'<br>'));renderRichAttachmentList('managed');form.classList.remove('hidden');wireRichEditor('managed');form.scrollIntoView({behavior:'smooth',block:'center'});return;
   }
   if(toggle){
    const next=post.status==='published'?'draft':'published';
@@ -177,18 +289,18 @@ function wirePostManager(){
  };
  form.onsubmit=async event=>{
   event.preventDefault();
-  const id=$('#managed-post-id').value,section=$('#managed-post-section').value.trim(),body=$('#managed-post-body').value.trim(),status=$('#managed-post-status').value,visibility=$('#managed-post-visibility').value;
+  const id=$('#managed-post-id').value,section=$('#managed-post-section').value.trim(),editorHtml=sanitizeRichHtml($('#managed-editor').innerHTML),body=postPlainText(editorHtml),status=$('#managed-post-status').value,visibility=$('#managed-post-visibility').value;
   if(!/^[a-z0-9][a-z0-9-]{1,79}$/.test(section)){say('栏目标识格式不正确');return;}
-  if(!body){say('正文不能为空');return;}
+  if(!body&&!postEditorAttachments.managed.length){say('正文或附件至少填写一项');return;}
   const submit=form.querySelector('button[type="submit"]');submit.disabled=true;
   try{
    const original=managedPosts.find(p=>p.id===id);
-   const patch={title:$('#managed-post-title').value.trim(),section,body,status,visibility,published_at:status==='published'?(original?.published_at||new Date().toISOString()):null,updated_at:new Date().toISOString()};
+   const patch={title:$('#managed-post-title').value.trim(),section,body:body||'[含附件]',content_html:editorHtml,attachments:postEditorAttachments.managed,status,visibility,published_at:status==='published'?(original?.published_at||new Date().toISOString()):null,updated_at:new Date().toISOString()};
    const {error}=await db.from('posts').update(patch).eq('id',id);if(error)throw error;
    form.classList.add('hidden');await fetchPosts();await renderPostAdminList();await render();say('文章修改已保存');
   }catch(error){say('保存失败：'+error.message);}finally{submit.disabled=false;}
  };
- renderPostAdminList();
+ wireRichEditor('managed');renderPostAdminList();
 }
 function profileAdminMarkup(){const e=(homeProfile.education||[]).map(x=>[x.period||'',x.school||'',x.detail||''].join(' | ')).join('\n');return '<form id="profile-admin-form" class="social-editor"><label>中文姓名<input id="profile-name" maxlength="40" required value="'+escapeHTML(homeProfile.name)+'"></label><label>英文名称<input id="profile-english" maxlength="60" value="'+escapeHTML(homeProfile.englishName)+'"></label><label>首页主题语<input id="profile-motto" maxlength="100" value="'+escapeHTML(homeProfile.motto)+'"></label><label>个人身份介绍<input id="profile-intro" maxlength="240" value="'+escapeHTML(homeProfile.intro)+'"></label><label>个人简介<textarea id="profile-bio" rows="3" maxlength="600">'+escapeHTML(homeProfile.bio)+'</textarea></label><label>个人格言<input id="profile-quote" maxlength="200" value="'+escapeHTML(homeProfile.quote)+'"></label><label class="education-field">教育经历（每行：时间 | 学校 | 说明）<textarea id="profile-education" rows="5">'+escapeHTML(e)+'</textarea></label><div class="form-actions"><button class="pill-white" type="submit">保存首页资料</button></div></form>';}
 function dateAdminListMarkup(){return adminDates.map((d,i)=>'<div class="management-row"><div><b>'+escapeHTML(d.title)+'</b><small>'+dateText(d.event_date)+' · '+(d.is_public?'首页公开':'仅管理员可见')+'</small></div><div class="social-row-actions"><button type="button" data-date-edit="'+i+'">编辑</button><button type="button" data-date-delete="'+i+'">删除</button></div></div>').join('')||'<p class="muted">尚未添加重要日期。</p>';}
@@ -544,8 +656,8 @@ function setAuthTab(tab){
  $('#password-label').classList.toggle('hidden',tab==='magic'||tab==='reset');
  $('#otp-label').classList.add('hidden');$('#auth-otp').required=false;
  $('#auth-password').required=tab==='signin'||tab==='signup';
- $('#auth-submit').textContent=({signin:'登录',signup:'创建账户',magic:'发送登录邮件',reset:'发送重置邮件'})[tab];
- $('#auth-note').textContent=({signin:'使用邮箱和密码登录。',signup:'注册后需要确认邮箱，确认链接会返回本站。',magic:'可先发送 Magic Link，也可在邮件到达后输入一次性验证码登录。',reset:'我们会向你的邮箱发送密码重置链接。'})[tab];
+ $('#auth-submit').textContent=({signin:'登录',signup:'创建账户',magic:'发送登录链接',reset:'发送重置邮件'})[tab];
+ $('#auth-note').textContent=({signin:'使用邮箱和密码登录。',signup:'注册后需要确认邮箱，确认链接会返回本站。',magic:'登录链接会发送到邮箱。打开邮件中的确认按钮即可登录，不需要输入验证码。',reset:'我们会向你的邮箱发送密码重置链接。'})[tab];
  $('#auth-status').textContent='';
 }
 async function authSubmit(e){
@@ -560,12 +672,8 @@ async function authSubmit(e){
   }else if(authTab==='signin'){
    result=await db.auth.signInWithPassword({email,password});
   }else if(authTab==='magic'){
-   if(!magicSent){
-    result=await db.auth.signInWithOtp({email,options:{emailRedirectTo:CONFIG.siteUrl,shouldCreateUser:false}});
-    if(!result.error){magicSent=true;$('#otp-label').classList.remove('hidden');$('#auth-otp').required=true;$('#auth-submit').textContent='验证邮件验证码';$('#auth-status').textContent='登录邮件已发送。您可以点击邮件中的链接，或在下方输入邮件中的验证码。';return;}
-   }else{
-    result=await db.auth.verifyOtp({email,token:$('#auth-otp').value.trim(),type:'email'});
-   }
+   result=await db.auth.signInWithOtp({email,options:{emailRedirectTo:CONFIG.siteUrl,shouldCreateUser:false}});
+   if(!result.error)$('#auth-status').textContent='登录链接已发送。请打开邮件中的确认按钮，即可安全登录本站；此流程不需要输入验证码。';
   }else{
    result=await db.auth.resetPasswordForEmail(email,{redirectTo:CONFIG.siteUrl+'?flow=recovery'});
    if(!result.error)$('#auth-status').textContent='密码重置邮件已发送，请打开邮件中的链接后设置新密码。';
@@ -606,7 +714,7 @@ async function refreshSession(){
  const results=await Promise.allSettled([fetchPosts(),loadSideData()]);
  if(results.some(x=>x.status==='rejected'))console.warn('Some initial data sources were unavailable.');
  await render();subscribeContentChanges();
- if(currentUser&&new URLSearchParams(location.search).get('flow')==='recovery'&&!recoveryDialogOpened){recoveryDialogOpened=true;setTimeout(()=>open('#reset-complete-dialog'),120);}
+ const flow=new URLSearchParams(location.search).get('flow');if(currentUser&&['recovery','invite'].includes(flow)&&!recoveryDialogOpened){recoveryMode=flow;$('#reset-complete-dialog h2').textContent=flow==='invite'?'设置账户密码':'重置账户密码';$('#reset-complete-form .form-note').textContent=flow==='invite'?'邀请已确认。请设置一个只有您自己知道的密码，完成账户启用。':'请设置新的登录密码。';recoveryDialogOpened=true;setTimeout(()=>open('#reset-complete-dialog'),120);}
 }
 
 async function reauth(){
@@ -665,26 +773,25 @@ async function securityHandlers(){
 }
 async function composeSubmit(e){
  e.preventDefault();if(!currentUser){open('#auth-dialog');return;}
- const section=$('#post-section').value,body=$('#post-body').value.trim(),title=$('#post-title').value.trim();
- if(!body){say('请先填写正文');return;}
+ const section=$('#post-section').value,title=$('#post-title').value.trim();
+ const contentHtml=sanitizeRichHtml($('#compose-editor').innerHTML),body=postPlainText(contentHtml),attachments=postEditorAttachments.compose||[];
+ if(!body&&!attachments.length){say('请先填写正文或添加附件');return;}
  const submit=$('#compose-form button[type="submit"]');submit.disabled=true;
  try{
   const {data:created,error}=await db.from('posts').insert({
-   author_id:currentUser.id,section,title,body,visibility:'public',status:'published',
-   published_at:new Date().toISOString()
-  }).select('id,author_id,section,title,body,created_at,published_at,visibility,status').single();
+   author_id:currentUser.id,section,title,body:body||'[含附件]',content_html:contentHtml,attachments,
+   visibility:'public',status:'published',published_at:new Date().toISOString()
+  }).select('id,author_id,section,title,body,content_html,attachments,created_at,published_at,visibility,status').single();
   if(error)throw error;
   if(!created?.id)throw new Error('数据库没有返回新记录，暂时无法确认发布成功。');
-  $('#post-body').value='';$('#post-title').value='';close('#compose-dialog');
-  await fetchPosts();
-  if(!posts.some(post=>post.id===created.id))posts.unshift(created);
+  $('#compose-editor').innerHTML='';$('#post-title').value='';postEditorAttachments.compose=[];renderRichAttachmentList('compose');close('#compose-dialog');
+  await fetchPosts();if(!posts.some(post=>post.id===created.id))posts.unshift(created);
   currentView=section;location.hash=section;$('#page-title').textContent=names[section]||'内容';
-  await render();window.scrollTo({top:0,behavior:'smooth'});
-  say('发布成功，已同步显示在「'+(names[section]||section)+'」');
+  await render();window.scrollTo({top:0,behavior:'smooth'});say('发布成功，正文和附件已一并保存');
  }catch(error){console.error('Post publish failed:',error);say('发布失败：'+(error.message||'请稍后重试'));}
  finally{submit.disabled=false;}
 }
-async function inviteSubmit(e){e.preventDefault();if(!currentUser)return;const {data:{session}}=await db.auth.getSession();try{const res=await fetch(CONFIG.url+'/functions/v1/invite-user',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+session.access_token,'apikey':CONFIG.key},body:JSON.stringify({email:$('#invite-email').value.trim(),redirectTo:CONFIG.siteUrl})});const body=await res.json();if(!res.ok)throw new Error(body.error||'邀请失败');$('#invite-status').textContent='邀请邮件已发送。';$('#invite-email').value='';}catch(err){$('#invite-status').textContent=err.message;}}
+async function inviteSubmit(e){e.preventDefault();if(!currentUser)return;const {data:{session}}=await db.auth.getSession();try{const res=await fetch(CONFIG.url+'/functions/v1/invite-user',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+session.access_token,'apikey':CONFIG.key},body:JSON.stringify({email:$('#invite-email').value.trim(),redirectTo:CONFIG.siteUrl+'?flow=invite'})});const body=await res.json();if(!res.ok)throw new Error(body.error||'邀请失败');$('#invite-status').textContent='邀请邮件已发送。';$('#invite-email').value='';}catch(err){$('#invite-status').textContent=err.message;}}
 function initSearch(){const run=q=>{const term=q.trim().toLowerCase();if(!term)return;const results=posts.filter(p=>((p.title||'')+' '+p.body).toLowerCase().includes(term));currentView='search';$('#page-title').textContent='搜索';$('#timeline').innerHTML='<header class="feed-header"><h1>搜索结果</h1><p>关键词：'+escapeHTML(q)+'</p></header>'+(results.length?results.map(postCard).join(''):'<div class="empty-state">没有找到匹配的公开记录。</div>');wireButtons();};$('#search-toggle').onclick=()=>$('#search-form').classList.toggle('hidden');$('#search-close').onclick=()=>$('#search-form').classList.add('hidden');$('#search-form').onsubmit=e=>{e.preventDefault();run($('#search-input').value)};$('#side-search-form').onsubmit=e=>{e.preventDefault();run($('#side-search').value)};}
 async function recoverySubmit(e){
  e.preventDefault();
@@ -692,19 +799,20 @@ async function recoverySubmit(e){
  if(p!==$('#recovery-password-confirm').value){$('#recovery-status').textContent='两次输入的密码不一致。';return;}
  try{
   const {error}=await db.auth.updateUser({password:p});if(error)throw error;
-  $('#recovery-status').textContent='密码已更新，请使用新密码登录。';
-  history.replaceState({},document.title,location.pathname+location.hash);
+  $('#recovery-status').textContent=recoveryMode==='invite'?'账户已启用，密码设置成功。请使用新密码登录。':'密码已更新，请使用新密码登录。';
+  history.replaceState({},document.title,location.pathname+location.hash);recoveryDialogOpened=false;recoveryMode='recovery';
   $('#recovery-password').value='';$('#recovery-password-confirm').value='';
   setTimeout(()=>close('#reset-complete-dialog'),900);
  }catch(err){$('#recovery-status').textContent=err.message||'密码更新失败。';}
 }
 function init(){
+ document.addEventListener('contextmenu',event=>{if(event.target.closest?.('.award-image-guard'))event.preventDefault();});document.addEventListener('dragstart',event=>{if(event.target.closest?.('.award-image-guard'))event.preventDefault();});
  const splash=$('#splash');splash?.addEventListener('animationend',()=>$('#app')?.classList.remove('is-hidden'),{once:true});startSplashAnimation();render();
  setTimeout(()=>$('#app')?.classList.remove('is-hidden'),2600);
  document.querySelectorAll('[data-auth-tab]').forEach(b=>b.onclick=()=>setAuthTab(b.dataset.authTab));
  $('#auth-open').onclick=()=>currentUser?open('#settings-dialog'):open('#auth-dialog');$('#admin-open').onclick=()=>setView('oa');
  $('#auth-form').onsubmit=authSubmit;$('#compose-open').onclick=()=>currentUser?open('#compose-dialog'):open('#auth-dialog');
- $('#compose-form').onsubmit=composeSubmit;$('#invite-form').onsubmit=inviteSubmit;$('#reset-complete-form').onsubmit=recoverySubmit;
+ $('#compose-form').onsubmit=composeSubmit;wireRichEditor('compose');$('#invite-form').onsubmit=inviteSubmit;$('#reset-complete-form').onsubmit=recoverySubmit;
  $('#rail-account').onclick=()=>currentUser?open('#settings-dialog'):open('#auth-dialog');initSearch();securityHandlers();
  const hash=decodeURIComponent(location.hash.replace(/^#/,''));
  if(hash==='profile'||hash==='thoughts'){history.replaceState({},document.title,location.pathname+'#home');currentView='home';}
