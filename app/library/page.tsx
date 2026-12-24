@@ -1,1 +1,0 @@
-import Link from 'next/link'; export default function Page(){return <><header className="heading"><h1>图书馆</h1><p>统一整理文献、资料、文件与知识资源。</p></header><div className="auth"><small>UL’S BLOG / LIBRARY</small><h1>图书馆</h1><p>统一整理文献、资料、文件与知识资源。</p><p>栏目入口已建立，内容管理与资源接入将在下一阶段逐项开放。</p><Link href="/">返回首页 →</Link></div></>}

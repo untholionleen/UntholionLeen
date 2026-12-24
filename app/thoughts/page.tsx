@@ -1,1 +1,0 @@
-import Link from 'next/link'; export default function Page(){return <><header className="heading"><h1>思想</h1><p>随笔、观点、实验灵感与阶段性思考。</p></header><div className="auth"><small>UL’S BLOG / THOUGHTS</small><h1>思想</h1><p>随笔、观点、实验灵感与阶段性思考。</p><p>栏目入口已建立，内容管理与资源接入将在下一阶段逐项开放。</p><Link href="/">返回首页 →</Link></div></>}
