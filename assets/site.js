@@ -164,6 +164,20 @@ function postCard(p){
  return '<article class="post post-clickable" data-post-card="'+escapeHTML(p.id)+'"><img class="avatar" src="./assets/ul-mark.svg?v=7" alt="UL"><div class="post-content"><div class="post-meta"><strong>UL’s Blog</strong><small>@untholionleen · '+dateText((p.published_at||p.created_at||'').slice(0,10))+'</small></div><div class="post-category">'+escapeHTML(section)+'</div>'+(p.title?'<h3><a class="post-title-link" href="#post-'+escapeHTML(p.id)+'" data-open-post="'+escapeHTML(p.id)+'">'+escapeHTML(p.title)+'</a></h3>':'')+'<div class="post-excerpt">'+escapeHTML(excerpt||'打开文章查看完整内容。')+'</div>'+(mediaCount?'<small class="post-media-count">含 '+mediaCount+' 个图片或附件</small>':'')+'<div class="post-foot"><button type="button" data-open-post="'+escapeHTML(p.id)+'">阅读全文 →</button><button type="button" data-share="'+escapeHTML(p.id)+'">分享链接</button></div></div></article>';
 }
 
+function pageDescendantSlugs(page){
+ const slugs=new Set([page.slug]),seen=new Set([page.id]),queue=[page.id];
+ while(queue.length){const parentId=queue.shift();sitePages.filter(item=>item.parent_id===parentId&&!item.deleted_at&&item.status!=='archived').forEach(child=>{if(!seen.has(child.id)){seen.add(child.id);slugs.add(child.slug);queue.push(child.id);}});}
+ return slugs;
+}
+function postsForPage(page){const slugs=pageDescendantSlugs(page);return posts.filter(post=>slugs.has(post.section)||slugs.has(post.category));}
+function postSectionName(slug){return names[slug]||sitePages.find(page=>page.slug===slug)?.title||slug||'未分类';}
+function postSectionOptionsMarkup(selected='education'){
+ const rows=new Map([['thoughts','思想'],['education','教育'],['culture','文化'],['affairs','综合事务'],['downloads','下载中心'],['library','图书馆']]);
+ const depthOf=page=>{let depth=0,parentId=page.parent_id,guard=0;while(parentId&&guard++<10){const parent=sitePages.find(p=>p.id===parentId);if(!parent)break;depth++;parentId=parent.parent_id;}return depth;};
+ sitePages.filter(p=>p.is_public&&p.status==='published'&&!p.deleted_at).sort((a,b)=>(a.sort_order||0)-(b.sort_order||0)).forEach(p=>rows.set(p.slug,('　'.repeat(depthOf(p))+(depthOf(p)?'└ ':'')+p.title)));
+ if(selected&&!rows.has(selected))rows.set(selected,postSectionName(selected)+'（当前文章栏目）');
+ return [...rows.entries()].map(([value,label])=>'<option value="'+escapeHTML(value)+'" '+(value===selected?'selected':'')+'>'+escapeHTML(label)+'</option>').join('');
+}
 function intro(view){const info={education:['教育','保存课程笔记、学习方法、科研训练与成长轨迹。'],culture:['文化','整理阅读、古文、潮汕文化、艺术与创作。'],affairs:['综合事务','管理项目进展、计划安排、生活事务与工作记录。'],library:['图书馆','收纳文献、书籍、资料、链接与个人知识索引。']}[view];return '<header class="feed-header"><h1>'+info[0]+'</h1><p>'+info[1]+'</p></header>';}
 async function fetchPosts(){
  if(!db){posts=[];return posts;}
@@ -388,6 +402,484 @@ function pageBlockRowMarkup(block,index){
  return '<article class="page-block-row" data-block-row data-block-type="'+type+'"><div class="page-block-row-head"><b>'+index+'. '+label+'</b><button type="button" data-block-remove>移除区块</button></div><div class="page-block-fields">'+fields+'</div></article>';
 }
 function pageBlockEditorMarkup(){return '<div id="page-block-editor" class="page-block-editor">'+pageEditorBlocks.map((block,i)=>pageBlockRowMarkup(block,i+1)).join('')+'</div><div class="page-block-add-row"><select id="page-block-new-type"><option value="text">正文段落</option><option value="heading">标题</option><option value="quote">引用</option><option value="image">单张图片</option><option value="gallery">图片组</option><option value="video">视频</option><option value="audio">音频</option><option value="link">文字链接</option><option value="button">按钮链接</option><option value="card">资源卡片</option><option value="download">下载文件</option><option value="divider">分隔线</option></select><button type="button" class="pill-outline" id="page-block-add">添加内容区块</button></div>';}
+function pageSlugPrefix(parentId){
+ let node=sitePages.find(p=>p.id===parentId),guard=0;
+ while(node?.parent_id&&guard++<12){const parent=sitePages.find(p=>p.id===node.parent_id);if(!parent)break;node=parent;}
+ const rootSlug=node?.slug||'';
+ return ({education:'edu',culture:'culture',affairs:'affairs',downloads:'download',library:'library',thoughts:'thoughts'})[rootSlug]||'page';
+}
+function nextPageSlug(parentId){
+ const prefix=pageSlugPrefix(parentId),pattern=new RegExp('^'+prefix+'-(\\d+)
+ const parentOptions=sitePages.filter(p=>!p.deleted_at).map(p=>'<option value="'+p.id+'">'+escapeHTML(p.title)+' /'+escapeHTML(p.slug)+'</option>').join('');
+ return `<div class="page-manager-shell">
+  <div class="page-manager-toolbar">
+   <input id="page-search" type="search" placeholder="搜索标题、路径或简介">
+   <label>每页显示<select id="page-page-size"><option value="3">3 个</option><option value="5" selected>5 个</option><option value="8">8 个</option><option value="10">10 个</option><option value="all">全部展开</option></select></label>
+   <span id="page-page-info" class="muted"></span>
+  </div>
+  <div id="page-admin-list" class="page-admin-list"></div>
+  <div id="page-page-numbers" class="page-pagination"></div>
+  <form id="page-form" class="social-editor hidden">
+   <input type="hidden" id="page-id">
+   <label>页面标题<input id="page-title-input" maxlength="120" required></label>
+   <label>系统自动编号（根据父级栏目分配，无需手动记号）<input id="page-slug" pattern="[a-z0-9][a-z0-9-]{1,79}" maxlength="80" required readonly placeholder="选择父级栏目后自动生成"></label><p class="form-note">例如：下载中心下的分页会自动编号为 download-69、download-70……；修改已有页面时保留原编号，避免旧链接失效。</p>
+   <label>父级页面<select id="page-parent"><option value="">顶级栏目</option>${parentOptions}</select></label>
+   <label>页面类型<select id="page-type"><option value="collection">栏目 / 目录页</option><option value="page">内容页</option><option value="link">外部链接直达页</option></select></label>
+   <label>页面简介<input id="page-summary" maxlength="500"></label><label>导航图标 HTTPS 地址（可选）<input id="page-icon" type="url" placeholder="可以留空，系统会使用栏目首字"></label><label>或上传导航图标<input id="page-icon-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif"></label>
+   <label>外部链接（HTTPS）<input id="page-url" type="url" placeholder="https://"></label>
+   <label>封面图地址（HTTPS，可选）<input id="page-cover" type="url" placeholder="上传后粘贴媒体库链接"></label>
+   <label>或上传封面图<input id="page-cover-file" type="file" accept="image/jpeg,image/png,image/webp,image/gif"></label>
+   <div class="form-note">页面内容使用下方区块搭建器。不执行自定义 HTML/JavaScript，避免内容注入。</div>
+   <div id="page-blocks-host">${pageBlockEditorMarkup()}</div>
+   <div class="form-actions"><label class="inline-check"><input id="page-nav" type="checkbox" checked> 显示在主导航</label><label class="inline-check"><input id="page-public" type="checkbox"> 保存并公开发布</label></div>
+   <div class="form-actions"><button class="pill-white" type="submit">保存页面</button><button class="pill-outline" type="button" id="page-cancel">取消</button></div>
+  </form>
+  <details class="page-trash-panel"><summary>回收站 · ${trashedPages.length} 项</summary><div id="page-trash-list"></div></details>
+  <button class="pill-white" type="button" id="page-add">新增栏目 / 分页</button>
+ </div>`;
+}
+function editPage(id){
+ const p=sitePages.find(x=>x.id===id);if(!p)return;
+ const form=$('#page-form');form.reset();$('#page-id').value=p.id;$('#page-title-input').value=p.title;$('#page-slug').value=p.slug;$('#page-slug').readOnly=true;
+ $('#page-parent').value=p.parent_id||'';$('#page-type').value=p.page_type;$('#page-summary').value=p.summary||'';
+ $('#page-url').value=p.external_url||'';$('#page-cover').value=p.cover_url||'';$('#page-icon').value=p.icon_url||'';$('#page-order')?.remove();
+ $('#page-nav').checked=!!p.show_in_nav;$('#page-public').checked=!!p.is_public;
+ pageEditorBlocks=Array.isArray(p.blocks)?JSON.parse(JSON.stringify(p.blocks)):[];
+ $('#page-blocks-host').innerHTML=pageBlockEditorMarkup();form.classList.remove('hidden');form.scrollIntoView({behavior:'smooth',block:'start'});wirePageBlockEditor();
+}
+function readPageBlocks(){
+ return [...document.querySelectorAll('[data-block-row]')].map(row=>{
+  const type=row.dataset.blockType,block={type};
+  row.querySelectorAll('[data-field]').forEach(field=>{const key=field.dataset.field;block[key]=field.value.trim();});
+  if(type==='gallery')block.urls=(block.urls||'').split('\n').map(x=>x.trim()).filter(Boolean);
+  return block;
+ });
+}
+async function uploadPageMedia(file,folder='pages'){
+ if(!file)throw new Error('请先选择文件');
+ if(file.size>100*1024*1024)throw new Error('文件不能超过 100 MB');
+ const allowed=['image/jpeg','image/png','image/webp','image/gif','video/mp4','video/webm','audio/mpeg','audio/mp4','audio/ogg','application/pdf','application/zip','application/x-zip-compressed','application/vnd.openxmlformats-officedocument.wordprocessingml.document','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','application/vnd.openxmlformats-officedocument.presentationml.presentation','application/msword','application/vnd.ms-excel','application/vnd.ms-powerpoint','text/plain','text/csv'];
+ if(!allowed.includes(file.type))throw new Error('文件格式暂不支持');
+ const ext=(file.name.split('.').pop()||'bin').toLowerCase().replace(/[^a-z0-9]/g,'')||'bin';
+ const path=currentUser.id+'/'+folder+'/'+Date.now()+'-'+Math.random().toString(36).slice(2,8)+'.'+ext;
+ const {error}=await db.storage.from('site-media').upload(path,file,{upsert:false,contentType:file.type,cacheControl:'3600'});
+ if(error)throw error;
+ const publicUrl=db.storage.from('site-media').getPublicUrl(path).data.publicUrl;
+ const kind=file.type.startsWith('image/')?'image':file.type.startsWith('video/')?'video':file.type.startsWith('audio/')?'audio':(['application/pdf','application/vnd.openxmlformats-officedocument.wordprocessingml.document','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','application/vnd.openxmlformats-officedocument.presentationml.presentation','application/msword','application/vnd.ms-excel','application/vnd.ms-powerpoint'].includes(file.type))?'document':'other';
+ const {error:rowError}=await db.from('media_assets').insert({owner_id:currentUser.id,title:file.name,original_name:file.name,storage_path:path,public_url:publicUrl,mime_type:file.type,file_size:file.size,media_kind:kind,is_public:true,folder});
+ if(rowError)throw rowError;
+ return publicUrl;
+}
+function wirePageBlockEditor(){
+ const host=$('#page-blocks-host');if(!host)return;
+ host.querySelectorAll('[data-block-remove]').forEach(btn=>btn.onclick=()=>{btn.closest('[data-block-row]').remove();});
+ host.querySelectorAll('[data-block-file]').forEach(input=>input.onchange=async()=>{
+  const file=input.files?.[0];if(!file)return;const row=input.closest('[data-block-row]');const url=row.querySelector('[data-field="url"]');
+  try{url.value=await uploadPageMedia(file,'pages');say('媒体已上传，链接已写入区块');}catch(error){say('上传失败：'+error.message);}finally{input.value='';}
+ });
+ host.querySelectorAll('[data-gallery-files]').forEach(input=>input.onchange=async()=>{
+  const row=input.closest('[data-block-row]'),field=row.querySelector('[data-field="urls"]');const urls=field.value.split('\n').map(x=>x.trim()).filter(Boolean);
+  try{for(const file of [...input.files])urls.push(await uploadPageMedia(file,'gallery'));field.value=urls.join('\n');say('图片组上传完成');}catch(error){say('批量上传失败：'+error.message);}finally{input.value='';}
+ });
+ $('#page-block-add').onclick=()=>{
+  const type=$('#page-block-new-type').value;pageEditorBlocks.push({type,text:'',url:'',label:'',caption:''});
+  host.insertAdjacentHTML('beforeend',pageBlockRowMarkup(pageEditorBlocks[pageEditorBlocks.length-1],host.querySelectorAll('[data-block-row]').length+1));
+  wirePageBlockEditor();
+ };
+}
+function wireSitePageManager(){
+ const form=$('#page-form');if(!form)return;
+ const search=$('#page-search'),size=$('#page-page-size');
+ if(search)search.oninput=()=>{pageListPage=1;renderPageAdminList();};
+ if(size)size.onchange=()=>{pageListSize=size.value;pageListPage=1;renderPageAdminList();};
+ $('#page-add').onclick=()=>{form.reset();$('#page-id').value='';$('#page-cover').value='';$('#page-icon').value='';$('#page-public').checked=false;$('#page-slug').readOnly=true;$('#page-slug').value=nextPageSlug($('#page-parent').value||null);pageEditorBlocks=[];$('#page-blocks-host').innerHTML=pageBlockEditorMarkup();form.classList.remove('hidden');wirePageBlockEditor();form.scrollIntoView({behavior:'smooth',block:'start'});};$('#page-parent').onchange=()=>{if(!$('#page-id').value)$('#page-slug').value=nextPageSlug($('#page-parent').value||null);};
+ $('#page-cancel').onclick=()=>form.classList.add('hidden');
+ $('#page-icon-file').onchange=async()=>{
+  const file=$('#page-icon-file').files?.[0];if(!file)return;
+  if(file.size>2*1024*1024){say('导航图标最大 2 MB');$('#page-icon-file').value='';return;}
+  try{$('#page-icon').value=await uploadPageMedia(file,'icons');say('导航图标已上传');}catch(error){say('图标上传失败：'+error.message);}finally{$('#page-icon-file').value='';}
+ };
+ $('#page-cover-file').onchange=async()=>{
+  const file=$('#page-cover-file').files?.[0];if(!file)return;
+  try{$('#page-cover').value=await uploadPageMedia(file,'covers');say('封面图已上传');}catch(error){say('封面上传失败：'+error.message);}finally{$('#page-cover-file').value='';}
+ };
+ wirePageBlockEditor();renderPageAdminList();renderPageTrash();
+ form.onsubmit=async event=>{
+  event.preventDefault();
+  try{
+   const id=$('#page-id').value,parent=$('#page-parent').value||null,slug=id?$('#page-slug').value.trim().toLowerCase():nextPageSlug(parent);$('#page-slug').value=slug;
+   if(parent&&($('#page-id').value===parent||sitePages.some(p=>p.id===parent&&p.parent_id===$('#page-id').value)))throw new Error('页面不能选择自身或自身子页面作为父级');
+   const blocks=readPageBlocks();if(blocks.length>100)throw new Error('一个页面最多可添加 100 个内容区块');
+   const allowed=['heading','text','quote','image','gallery','video','audio','link','download','button','card','divider'];
+   for(const block of blocks){
+    if(!allowed.includes(block.type))throw new Error('存在不支持的内容区块');
+    const urls=block.type==='gallery'?(block.urls||[]):['image','video','audio','link','download','button','card'].includes(block.type)?[block.url,block.image].filter(Boolean):[];
+    if(urls.some(url=>!/^https:\/\//i.test(url)))throw new Error('媒体及跳转地址必须使用 HTTPS');
+    if((block.text||'').length>12000)throw new Error('单个正文区块不能超过 12000 字符');
+   }
+   const isPublic=$('#page-public').checked;
+   const value={title:$('#page-title-input').value.trim(),slug,parent_id:parent,page_type:$('#page-type').value,summary:$('#page-summary').value.trim(),external_url:$('#page-url').value.trim()||null,icon_url:$('#page-icon').value.trim()||null,cover_url:$('#page-cover').value.trim()||null,blocks,sort_order:id?(sitePages.find(p=>p.id===id)?.sort_order||100):nextPageSortOrder(parent),show_in_nav:$('#page-nav').checked,is_public:isPublic,status:isPublic?'published':'draft',updated_by:currentUser.id,updated_at:new Date().toISOString()};
+   if(value.page_type==='link'&&!/^https:\/\//i.test(value.external_url||''))throw new Error('外部链接类型必须填写 HTTPS 地址');
+   if(value.page_type!=='link')value.external_url=null;
+   if(id){
+    const old=sitePages.find(p=>p.id===id);
+    if(old){const {data:versions}=await db.from('site_page_revisions').select('version_no').eq('page_id',id).order('version_no',{ascending:false}).limit(1);const version=(versions?.[0]?.version_no||0)+1;const snapshot={title:old.title,slug:old.slug,parent_id:old.parent_id,summary:old.summary,page_type:old.page_type,external_url:old.external_url,cover_url:old.cover_url,blocks:old.blocks,sort_order:old.sort_order,show_in_nav:old.show_in_nav,is_public:old.is_public,status:old.status};const rev=await db.from('site_page_revisions').insert({page_id:id,page_slug:old.slug,version_no:version,snapshot,note:'自动保存修改前版本',actor_id:currentUser.id});if(rev.error)console.warn('Page revision was not saved:',rev.error);}
+   }
+   const result=id?await db.from('site_pages').update(value).eq('id',id).select('id').single():await db.from('site_pages').insert({...value,created_by:currentUser.id}).select('id').single();
+   if(result.error)throw result.error;if(!result.data)throw new Error('数据库没有返回页面保存结果');
+   say(isPublic?'页面已发布并同步到网站':'页面草稿已保存');
+   form.classList.add('hidden');await loadSideData();renderPageAdminList();await render();
+  }catch(error){say('保存失败：'+error.message);}
+ };
+ renderPageAdminList();
+}function brandAdminMarkup(){return '<form id="brand-form" class="social-editor"><label>网站名称<input id="brand-name" maxlength="80" value="'+escapeHTML(siteBrand.name||'UL’s Blog')+'"></label><label>网站简介 / 分享摘要<input id="brand-description" maxlength="240" value="'+escapeHTML(siteBrand.description||'个人综合数字门户，记录学习、文化、项目与知识资源。')+'"></label><label>Logo 图片 HTTPS 地址<input id="brand-logo-url" type="url" value="'+escapeHTML(siteBrand.logoUrl||'')+'" placeholder="留空使用默认 UL 标志"></label><label>或上传 Logo 图片<input id="brand-logo-file" type="file" accept="image/png,image/jpeg,image/webp"></label><label>启动动画放大倍率<select id="brand-splash-scale"><option value="1.5">150%</option><option value="2">200%</option><option value="2.5">250%</option><option value="3">300%</option></select></label><label>启动动画总时长<select id="brand-splash-duration"><option value="1.5">1.5 秒</option><option value="2">2 秒（停留约 1 秒 + 放大约 1 秒）</option><option value="2.5">2.5 秒</option><option value="3">3 秒</option></select></label><div class="form-actions"><button class="pill-white" type="submit">保存品牌设置</button></div><p class="form-note">Logo、网页标题、分享摘要与启动动画均通过安全的固定参数配置，不允许注入任意 CSS / JavaScript。</p></form>';}function mediaAdminMarkup(){return '<form id="media-upload-form" class="social-editor"><label>资源名称<input id="media-title" maxlength="160" required placeholder="例如：项目封面图"></label><label>资源说明（可选）<textarea id="media-caption" rows="2" maxlength="500" placeholder="简单介绍文件内容、版本或来源"></textarea></label><label>选择文件<input id="media-file" type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,audio/mpeg,audio/mp4,audio/ogg,application/pdf,application/zip,application/x-zip-compressed"></label><label class="inline-check"><input id="media-public" type="checkbox" checked> 生成公开分享链接</label><div class="form-actions"><button class="pill-white" type="submit">上传并生成链接</button></div></form><div id="media-admin-list"></div>';}
+async function mediaAdminMarkup(){return '<form id="media-upload-form" class="social-editor"><label>资源名称<input id="media-title" maxlength="160" required placeholder="例如：项目封面图"></label><label>选择文件<input id="media-file" type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,audio/mpeg,audio/mp4,audio/ogg,application/pdf,application/zip,application/x-zip-compressed,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.openxmlformats-officedocument.presentationml.presentation,application/msword,application/vnd.ms-excel,application/vnd.ms-powerpoint,text/plain,text/csv"></label><label>资源说明<input id="media-caption" maxlength="300" placeholder="可选说明"></label><label class="inline-check"><input id="media-public" type="checkbox" checked> 生成公开分享短链接（任何获得链接的人都可访问）</label><div class="form-actions"><button class="pill-white" type="submit">上传并生成分享链接</button></div></form><div id="media-admin-list"></div>'; }
+async function wireMediaManager(){
+ const form=$('#media-upload-form');if(!form)return;const list=$('#media-admin-list');
+ const refresh=async()=>{
+  let data,error;
+  try{({data,error}=await db.from('media_assets').select('id,title,public_url,storage_path,mime_type,file_size,media_kind,is_public,share_code,created_at,deleted_at').is('deleted_at',null).order('created_at',{ascending:false}).limit(150).abortSignal(AbortSignal.timeout(7000)));}
+  catch(loadError){list.textContent='媒体列表读取超时或网络不可用：'+(loadError.message||'请稍后重试');return;}
+  if(error){list.textContent='媒体列表读取失败：'+error.message;return;}
+  list.innerHTML=(data||[]).map(x=>'<div class="management-row"><div><b>'+escapeHTML(x.title)+'</b><small>'+escapeHTML(x.mime_type)+' · '+Math.ceil(x.file_size/1024)+' KB · '+(x.is_public?'可公开分享':'未公开')+'</small></div><div class="social-row-actions"><button type="button" data-media-share="'+escapeHTML(x.id)+'">复制分享链接</button><button type="button" data-media-copy="'+escapeHTML(x.id)+'">复制原文件链接</button><button type="button" data-media-delete="'+escapeHTML(x.id)+'">撤回 / 删除</button></div></div>').join('')||'<p class="muted">媒体库暂时为空。</p>';
+  list.querySelectorAll('[data-media-copy]').forEach(btn=>btn.onclick=async()=>{const x=data.find(y=>y.id===btn.dataset.mediaCopy);if(x)await copyLink(x.public_url);});
+  list.querySelectorAll('[data-media-share]').forEach(btn=>btn.onclick=async()=>{const x=data.find(y=>y.id===btn.dataset.mediaShare);if(x?.share_code)await shareLink(x.title,shareEndpoint('media',{code:x.share_code}));});
+  list.querySelectorAll('[data-media-delete]').forEach(btn=>btn.onclick=async()=>{
+   const x=data.find(y=>y.id===btn.dataset.mediaDelete);if(!x||!confirm('撤回并删除「'+x.title+'」？该文件的公开直链也会失效。'))return;
+   try{
+    const {error:storageError}=await db.storage.from('site-media').remove([x.storage_path]);if(storageError)throw storageError;
+    const {error:rowError}=await db.from('media_assets').update({deleted_at:new Date().toISOString(),is_public:false}).eq('id',x.id);if(rowError)throw rowError;
+    say('资源已撤回');await refresh();
+   }catch(error){say('删除失败：'+error.message);}
+  });
+ };
+ await refresh();
+ form.onsubmit=async event=>{event.preventDefault();const file=$('#media-file').files?.[0];if(!file)return say('请先选择文件');if(!$('#media-public').checked)return say('当前媒体库只生成公开链接；私密资料请使用私有文件存储，不要上传到公开媒体库。');if(file.size>100*1024*1024)return say('单个文件不能超过 100 MB');const allowed=['image/jpeg','image/png','image/webp','image/gif','video/mp4','video/webm','audio/mpeg','audio/mp4','audio/ogg','application/pdf','application/zip','application/x-zip-compressed','application/vnd.openxmlformats-officedocument.wordprocessingml.document','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','application/vnd.openxmlformats-officedocument.presentationml.presentation','application/msword','application/vnd.ms-excel','application/vnd.ms-powerpoint','text/plain','text/csv'];if(!allowed.includes(file.type))return say('暂不支持该文件格式');try{const resourceTitle=$('#media-title').value.trim()||file.name;const kind=file.type.startsWith('image/')?'image':file.type.startsWith('video/')?'video':file.type.startsWith('audio/')?'audio':file.type==='application/pdf'?'document':'other';const safe=file.name.replace(/[^a-zA-Z0-9._-]/g,'-').slice(-90);const path=currentUser.id+'/library/'+Date.now()+'-'+safe;const {error:upErr}=await db.storage.from('site-media').upload(path,file,{upsert:false,contentType:file.type,cacheControl:'3600'});if(upErr)throw upErr;const publicUrl=db.storage.from('site-media').getPublicUrl(path).data.publicUrl;const {data:row,error:rowErr}=await db.from('media_assets').insert({owner_id:currentUser.id,title:resourceTitle,caption:$('#media-caption').value.trim(),original_name:file.name,folder:'library',storage_path:path,public_url:publicUrl,mime_type:file.type,file_size:file.size,media_kind:kind,is_public:true}).select('share_code').single();if(rowErr)throw rowErr;if(!row?.share_code)throw new Error('文件已上传，但短链接编号未返回。');const shortUrl=shareEndpoint('media',{code:row.share_code});form.reset();await refresh();say('上传成功，短链接已生成');await shareLink(resourceTitle,shortUrl);}catch(error){say('上传失败：'+error.message);}};
+}
+function wireBrandManager(){
+ const form=$('#brand-form');if(!form)return;
+ $('#brand-splash-scale').value=String(siteBrand.splashScale||2);$('#brand-splash-duration').value=String(siteBrand.splashDuration||2);
+ form.onsubmit=async event=>{
+  event.preventDefault();
+  try{
+   const next={...siteBrand,name:$('#brand-name').value.trim()||'UL’s Blog',description:$('#brand-description').value.trim(),logoUrl:$('#brand-logo-url').value.trim(),splashScale:Number($('#brand-splash-scale').value)||2,splashDuration:Number($('#brand-splash-duration').value)||2};
+   const file=$('#brand-logo-file').files?.[0];
+   if(file){
+    if(!['image/png','image/jpeg','image/webp'].includes(file.type)||file.size>2*1024*1024)throw new Error('Logo 仅支持 PNG/JPG/WebP，最大 2 MB');
+    const ext=file.type.split('/')[1].replace('jpeg','jpg'),path=currentUser.id+'/brand/logo-'+Date.now()+'.'+ext;
+    const {error}=await db.storage.from('site-media').upload(path,file,{contentType:file.type,upsert:false});if(error)throw error;
+    next.logoUrl=db.storage.from('site-media').getPublicUrl(path).data.publicUrl;
+   }
+   const {error}=await db.from('site_settings').upsert({key:'site_brand',value:next,updated_at:new Date().toISOString()},{onConflict:'key'});if(error)throw error;
+   siteBrand=next;document.title=siteBrand.name;document.querySelector('meta[name="description"]')?.setAttribute('content',siteBrand.description);
+   document.querySelector('meta[property="og:title"]')?.setAttribute('content',siteBrand.name);
+   document.querySelector('meta[property="og:description"]')?.setAttribute('content',siteBrand.description);
+   document.querySelectorAll('.brand-mark,.splash-mark,.empty-mark').forEach(img=>img.src=siteBrand.logoUrl||'./assets/ul-mark.svg?v=7');
+   document.documentElement.style.setProperty('--splash-scale',String(siteBrand.splashScale));
+   document.documentElement.style.setProperty('--splash-duration',siteBrand.splashDuration+'s');
+   say('品牌设置已保存');await loadSideData();
+  }catch(error){say('品牌设置失败：'+error.message);}
+ };
+}
+function wireHomepageManager(){
+ const pf=$('#profile-admin-form');if(pf)pf.onsubmit=async e=>{e.preventDefault();const education=$('#profile-education').value.split('\n').map(line=>line.split('|').map(x=>x.trim())).filter(a=>a.some(Boolean)).map(a=>({period:a[0]||'',school:a[1]||'',detail:a[2]||''}));const next={name:$('#profile-name').value.trim(),englishName:$('#profile-english').value.trim(),motto:$('#profile-motto').value.trim(),intro:$('#profile-intro').value.trim(),bio:$('#profile-bio').value.trim(),quote:$('#profile-quote').value.trim(),education};try{const {error}=await db.from('site_settings').upsert({key:'home_profile',value:next,updated_at:new Date().toISOString()},{onConflict:'key'});if(error)throw error;homeProfile=next;say('首页个人资料已保存');await render();}catch(err){say('保存失败：'+err.message);}};
+ const df=$('#date-form');if(df){$('#date-add').onclick=()=>{df.reset();$('#date-id').value='';df.classList.remove('hidden');};$('#date-cancel').onclick=()=>df.classList.add('hidden');document.querySelectorAll('[data-date-edit]').forEach(b=>b.onclick=()=>{const d=adminDates[Number(b.dataset.dateEdit)];if(!d)return;$('#date-id').value=d.id;$('#date-title').value=d.title;$('#date-event').value=d.event_date;$('#date-description').value=d.description||'';$('#date-public').checked=!!d.is_public;df.classList.remove('hidden');});document.querySelectorAll('[data-date-delete]').forEach(b=>b.onclick=async()=>{const d=adminDates[Number(b.dataset.dateDelete)];if(!d||!confirm('确定删除这条重要日期吗？'))return;const {error}=await db.from('important_dates').delete().eq('id',d.id);if(error){say('删除失败：'+error.message);return;}say('日期已删除');await loadSideData();await render();});df.onsubmit=async e=>{e.preventDefault();const id=$('#date-id').value;const value={title:$('#date-title').value.trim(),event_date:$('#date-event').value,description:$('#date-description').value.trim(),is_public:$('#date-public').checked};try{let result;if(id)result=await db.from('important_dates').update(value).eq('id',id);else result=await db.from('important_dates').insert({...value,owner_id:currentUser.id});if(result.error)throw result.error;say('重要日期已保存');await loadSideData();await render();}catch(err){say('保存失败：'+err.message);}};}
+ const af=$('#award-form');if(af){
+  const resetAward=()=>{af.reset();$('#award-id').value='';$('#award-image-preview').textContent='尚未选择证书图片';af.classList.remove('hidden');};
+  $('#award-add').onclick=resetAward;
+  $('#award-cancel').onclick=()=>af.classList.add('hidden');
+  const previewAward=async(url)=>{const box=$('#award-image-preview');if(!box)return;if(url&&/^https:\/\//i.test(url))box.innerHTML='<img src="'+escapeHTML(url)+'" alt="证书预览">';else box.textContent=url?'私有证书已保存（仅管理员可访问）':'尚未选择证书图片';};
+  document.querySelectorAll('[data-award-edit]').forEach(btn=>btn.onclick=async()=>{
+   const award=adminAwards[Number(btn.dataset.awardEdit)];if(!award)return;
+   $('#award-id').value=award.id;$('#award-title').value=award.title;$('#award-issuer').value=award.issuer||'';
+   $('#award-date').value=award.awarded_on||'';$('#award-image').value=award.image_path||'';
+   $('#award-description').value=award.description||'';$('#award-public').checked=!!award.is_public;
+   await previewAward(award.image_path);af.classList.remove('hidden');
+  });
+  document.querySelectorAll('[data-award-delete]').forEach(btn=>btn.onclick=async()=>{
+   const award=adminAwards[Number(btn.dataset.awardDelete)];if(!award||!confirm('确定删除这项荣誉吗？'))return;
+   const {error}=await db.from('awards').delete().eq('id',award.id);
+   if(error){say('删除失败：'+error.message);return;}
+   say('荣誉已删除');await loadSideData();await render();
+  });
+  $('#award-image-file').onchange=async()=>{
+   const file=$('#award-image-file').files?.[0];if(!file)return;
+   if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>12*1024*1024){say('证书图片仅支持 JPG、PNG、WebP，最大 12 MB');$('#award-image-file').value='';return;}
+   const isPublic=$('#award-public').checked;
+   const bucket=isPublic?'site-media':'certificates';
+   const ext=file.type.split('/')[1].replace('jpeg','jpg');
+   const path=currentUser.id+'/awards/'+Date.now()+'-'+Math.random().toString(36).slice(2,8)+'.'+ext;
+   try{
+    const {error}=await db.storage.from(bucket).upload(path,file,{upsert:false,contentType:file.type,cacheControl:'3600'});
+    if(error)throw error;
+    if(isPublic){
+     const publicUrl=db.storage.from(bucket).getPublicUrl(path).data.publicUrl;
+     $('#award-image').value=publicUrl;await previewAward(publicUrl);
+    }else{
+     $('#award-image').value='storage:certificates/'+path;await previewAward($('#award-image').value);
+    }
+    say('证书图片上传完成');
+   }catch(error){say('图片上传失败：'+error.message);}
+   finally{$('#award-image-file').value='';}
+  };
+  af.onsubmit=async event=>{
+   event.preventDefault();
+   const id=$('#award-id').value,isPublic=$('#award-public').checked,imagePath=$('#award-image').value.trim()||null;
+   const value={title:$('#award-title').value.trim(),issuer:$('#award-issuer').value.trim()||null,awarded_on:$('#award-date').value||null,image_path:imagePath,description:$('#award-description').value.trim(),is_public:isPublic};
+   try{
+    if(imagePath&&!/^https:\/\//i.test(imagePath)&&!imagePath.startsWith('storage:certificates/'))throw new Error('图片请使用 HTTPS 地址或通过本地上传按钮添加。');
+    if(isPublic&&imagePath?.startsWith('storage:certificates/'))throw new Error('这张图片在私有证书空间；若要公开，请重新上传图片或填写公开图片链接。');
+    const result=id?await db.from('awards').update(value).eq('id',id).select('id').single():await db.from('awards').insert({...value,owner_id:currentUser.id}).select('id').single();
+    if(result.error)throw result.error;
+    if(!result.data)throw new Error('数据库没有返回保存结果，请检查权限后重试。');
+    say('荣誉记录已保存');await loadSideData();await render();
+   }catch(error){say('保存失败：'+error.message);}
+  };
+ }
+}
+function socialAdminListMarkup(){return socialLinks.map((x,i)=>'<div class="social-admin-row"><div class="social-admin-identity">'+(x.icon_url?'<img src="'+escapeHTML(x.icon_url)+'" alt="">':'<span class="social-initial">'+escapeHTML((x.name||x.platform||'U').slice(0,1))+'</span>')+'<div><b>'+escapeHTML(x.name||x.platform)+'</b><small>'+escapeHTML(x.url||'')+'</small></div></div><span class="social-state">'+(x.is_public===false?'仅后台':'首页公开')+'</span><div class="social-row-actions"><button type="button" data-social-edit="'+i+'">编辑</button><button type="button" data-social-delete="'+i+'">删除</button></div></div>').join('')||'<p class="muted">还没有社交账号。点击“添加账号”开始配置。</p>';}
+async function saveSocialLinks(){const {error}=await db.from('site_settings').upsert({key:'social_links',value:socialLinks,updated_at:new Date().toISOString()},{onConflict:'key'});if(error)throw error;await loadSideData();say('社交账号已保存');render();}
+function wireSocialManager(){const form=$('#social-form');if(!form)return;const iconFile=$('#social-icon-file');if(iconFile)iconFile.onchange=async()=>{const file=iconFile.files?.[0];if(!file)return;if(!currentUser||!['owner','admin'].includes(currentRole)){say('只有 Owner / Admin 可以上传图标。');return;}if(file.size>2*1024*1024||!['image/png','image/jpeg','image/webp','image/avif'].includes(file.type)){say('图标须为 PNG、JPG、WebP 或 SVG，且不超过 2 MB。');iconFile.value='';return;}try{const ext=file.name.split('.').pop().toLowerCase().replace(/[^a-z0-9]/g,'')||'png';const path=currentUser.id+'/social/'+Date.now()+'.'+ext;const {error}=await db.storage.from('banners').upload(path,file,{upsert:true,contentType:file.type,cacheControl:'3600'});if(error)throw error;$('#social-icon').value=db.storage.from('banners').getPublicUrl(path).data.publicUrl;say('平台图标已上传');}catch(err){say('图标上传失败：'+err.message);}finally{iconFile.value='';}};$('#social-add').onclick=()=>{form.classList.remove('hidden');$('#social-index').value='';$('#social-platform').value='github';$('#social-name').value='';$('#social-url').value='';$('#social-icon').value='';$('#social-order').value='10';$('#social-public').checked=true;};$('#social-cancel').onclick=()=>form.classList.add('hidden');document.querySelectorAll('[data-social-edit]').forEach(b=>b.onclick=()=>{const x=socialLinks[Number(b.dataset.socialEdit)];if(!x)return;form.classList.remove('hidden');$('#social-index').value=b.dataset.socialEdit;$('#social-platform').value=x.platform||'github';$('#social-name').value=x.name||'';$('#social-url').value=x.url||'';$('#social-icon').value=x.icon_url||'';$('#social-order').value=x.sort_order??10;$('#social-public').checked=x.is_public!==false;});document.querySelectorAll('[data-social-delete]').forEach(b=>b.onclick=async()=>{const i=Number(b.dataset.socialDelete);if(!Number.isInteger(i)||!socialLinks[i])return;if(!confirm('确定删除这个社交账号吗？'))return;socialLinks.splice(i,1);try{await saveSocialLinks();}catch(e){say('保存失败：'+e.message);}});form.onsubmit=async e=>{e.preventDefault();const i=$('#social-index').value;const item={platform:$('#social-platform').value,name:$('#social-name').value.trim(),url:$('#social-url').value.trim(),icon_url:$('#social-icon').value.trim(),sort_order:Number($('#social-order').value)||0,is_public:$('#social-public').checked};try{const target=new URL(item.url);if(target.protocol!=='https:')throw new Error('社交主页链接必须使用 HTTPS 地址。');if(item.icon_url&&new URL(item.icon_url).protocol!=='https:')throw new Error('图标图片地址必须使用 HTTPS 地址。');if(i==='')socialLinks.push(item);else socialLinks[Number(i)]=item;await saveSocialLinks();}catch(err){say('保存失败：'+err.message);}};}
+function wireButtons(){document.querySelectorAll('[data-view]').forEach(a=>a.onclick=e=>{e.preventDefault();setView(a.dataset.view)});document.querySelectorAll('[data-open-post]').forEach(a=>a.onclick=e=>{e.preventDefault();e.stopPropagation();setView('post-'+a.dataset.openPost);});document.querySelectorAll('[data-post-card]').forEach(card=>card.onclick=e=>{if(e.target.closest('a,button,input,textarea'))return;setView('post-'+card.dataset.postCard);});document.querySelectorAll('[data-share]').forEach(b=>b.onclick=async e=>{e.stopPropagation();const post=posts.find(x=>x.id===b.dataset.share);await shareLink(post?.title||'UL’s Blog',shareEndpoint('post',{id:b.dataset.share}));});document.querySelectorAll('[data-share-url]').forEach(b=>b.onclick=()=>shareLink(b.dataset.shareTitle||siteBrand.name,b.dataset.shareUrl));$('#home-login')?.addEventListener('click',()=>open('#auth-dialog'));$('#oa-login')?.addEventListener('click',()=>open('#auth-dialog'));$('#oa-compose')?.addEventListener('click',()=>open('#compose-dialog'));$('#oa-security')?.addEventListener('click',()=>open('#settings-dialog'));$('#oa-invite')?.addEventListener('click',()=>open('#invite-dialog'));if($('#share-site'))$('#share-site').onclick=()=>shareLink(siteBrand.name,CONFIG.siteUrl+'#home');wireHomepageManager();wireSitePageManager();wireBrandManager();wireMediaManager();wirePostManager();const preview=$('#home-photo-preview');if(preview)preview.innerHTML=homePhotoUrl?'<img src="'+escapeHTML(homePhotoUrl)+'" alt="当前首页照片">':'<span>尚未上传首页照片</span>';const photoInput=$('#home-photo-upload');if(photoInput)photoInput.onchange=async()=>{const file=photoInput.files?.[0];if(!file)return;if(!currentUser||!['owner','admin'].includes(currentRole)){say('只有 Owner / Admin 可以管理首页照片。');return;}if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>5*1024*1024){say('请选择 JPG、PNG 或 WebP 图片，且不超过 5 MB。');photoInput.value='';return;}try{const ext=file.type==='image/jpeg'?'jpg':file.type.split('/')[1];const path=currentUser.id+'/homepage/family-'+Date.now()+'.'+ext;const {error:uploadError}=await db.storage.from('banners').upload(path,file,{upsert:true,contentType:file.type,cacheControl:'3600'});if(uploadError)throw uploadError;const {data:urlData}=db.storage.from('banners').getPublicUrl(path);const {error:saveError}=await db.from('site_settings').upsert({key:'home_photo_url',value:urlData.publicUrl,updated_at:new Date().toISOString()},{onConflict:'key'});if(saveError)throw saveError;homePhotoUrl=urlData.publicUrl;say('首页照片已更新并公开展示');await render();}catch(err){say('照片上传失败：'+err.message);}finally{photoInput.value='';}};wireSocialManager();}
+async function loadSideData(){
+ if(!db)return;
+ const timed=()=>AbortSignal.timeout(6500);
+ const read=async(query,label)=>{try{const {data,error}=await query.abortSignal(timed());if(error)throw error;return data;}catch(error){console.warn('UL Blog '+label+' unavailable:',error);return null;}};
+ const [photo,social,allPages,brand,profile,dates,awards]=await Promise.all([
+  read(db.from('site_settings').select('value').eq('key','home_photo_url').maybeSingle(),'homepage photo'),
+  read(db.from('site_settings').select('value').eq('key','social_links').maybeSingle(),'social links'),
+  read(db.from('site_pages').select('id,parent_id,slug,title,summary,page_type,external_url,icon_url,cover_url,blocks,sort_order,show_in_nav,is_public,status,deleted_at,created_by,updated_by,created_at,updated_at,seo_title,seo_description').is('deleted_at',null).order('sort_order').order('created_at',{ascending:false}).limit(250),'pages'),
+  read(db.from('site_settings').select('value').eq('key','site_brand').maybeSingle(),'brand'),
+  read(db.from('site_settings').select('value').eq('key','home_profile').maybeSingle(),'profile'),
+  read(db.from('important_dates').select('id,owner_id,title,event_date,description,is_public,created_at').order('event_date').limit(60),'important dates'),
+  read(db.from('awards').select('id,owner_id,title,issuer,awarded_on,image_path,description,is_public,created_at').order('awarded_on',{ascending:false}).limit(60),'awards')
+ ]);
+ if(typeof photo?.value==='string')homePhotoUrl=photo.value;
+ if(Array.isArray(social?.value))socialLinks=social.value;
+ const footer=$('#footer-socials');
+ if(footer)footer.innerHTML=socialLinks.filter(x=>x.is_public&&/^https:\/\//i.test(x.url||'')).sort((a,b)=>(a.sort_order||0)-(b.sort_order||0)).map(x=>'<a href="'+escapeHTML(x.url)+'" target="_blank" rel="noopener noreferrer">'+escapeHTML(x.name||x.platform)+'</a>').join(' · ');
+ if(Array.isArray(allPages)){
+  sitePages=allPages.filter(p=>p.status!=='archived'&&!p.deleted_at);
+  const select=$('#post-section');
+  if(select){const keep=select.value,base=[['thoughts','思想'],['education','教育'],['culture','文化'],['affairs','综合事务'],['downloads','下载中心'],['library','图书馆']],dynamic=sitePages.filter(p=>p.is_public&&p.status==='published').map(p=>[p.slug,(p.parent_id?'　└ ':'')+p.title]),merged=new Map([...base,...dynamic]);select.innerHTML=[...merged.entries()].map(([v,l])=>'<option value="'+escapeHTML(v)+'">'+escapeHTML(l)+'</option>').join('');if(merged.has(keep))select.value=keep;}
+  const nav=$('.primary-nav');
+  if(nav){nav.querySelectorAll('[data-dynamic-page]').forEach(n=>n.remove());sitePages.filter(p=>p.show_in_nav&&p.is_public&&!p.parent_id&&p.status==='published').forEach(p=>{const link=document.createElement('a');link.href='#'+p.slug;link.dataset.view=p.slug;link.dataset.dynamicPage='1';link.className='nav-link';link.title=p.title;link.setAttribute('aria-label',p.title);const glyph=p.icon_url&&/^https:\/\//i.test(p.icon_url)?'<img src="'+escapeHTML(p.icon_url)+'" alt="">':'<span class="dynamic-nav-glyph">'+escapeHTML((p.title||'•').slice(0,1))+'</span>';link.innerHTML='<span class="nav-icon">'+glyph+'</span><span class="nav-label">'+escapeHTML(p.title)+'</span>';nav.appendChild(link);});}
+ }
+ if(brand?.value&&typeof brand.value==='object'){
+  siteBrand={...siteBrand,...brand.value};document.title=siteBrand.name||'UL’s Blog';
+  const desc=siteBrand.description||'个人综合数字门户，记录学习、文化、项目与知识资源。';
+  document.querySelector('meta[name="description"]')?.setAttribute('content',desc);
+  document.querySelector('meta[property="og:title"]')?.setAttribute('content',siteBrand.name||'UL’s Blog');
+  document.querySelector('meta[property="og:description"]')?.setAttribute('content',desc);
+  if(siteBrand.logoUrl)document.querySelector('meta[property="og:image"]')?.setAttribute('content',siteBrand.logoUrl);
+  document.documentElement.style.setProperty('--splash-scale',String(Math.min(4,Math.max(1,Number(siteBrand.splashScale)||2))));
+  document.documentElement.style.setProperty('--splash-duration',Math.min(5,Math.max(1,Number(siteBrand.splashDuration)||2))+'s');
+  document.querySelectorAll('.brand-mark,.splash-mark,.empty-mark').forEach(img=>{if(siteBrand.logoUrl)img.src=siteBrand.logoUrl;});
+ }
+ if(profile?.value&&typeof profile.value==='object')homeProfile={...homeProfile,...profile.value};
+ if(Array.isArray(dates)){adminDates=dates;publicDates=dates.filter(d=>d.is_public===true);$('#date-list').innerHTML=publicDates.slice(0,4).map(d=>'<div class="mini-record"><div><b>'+escapeHTML(d.title)+'</b><small>'+escapeHTML(d.description||'')+'</small></div><time>'+dateText(d.event_date)+'</time></div>').join('')||'<p class="muted">重要日期尚未添加。</p>';}
+ if(Array.isArray(awards)){adminAwards=awards;publicAwards=awards.filter(a=>a.is_public===true);$('#award-list').innerHTML=publicAwards.slice(0,4).map(a=>'<div class="mini-record"><div><b>'+escapeHTML(a.title)+'</b><small>'+escapeHTML(a.issuer||'')+'</small></div><time>'+dateText(a.awarded_on)+'</time></div>').join('')||'<p class="muted">荣誉记录将在这里展示。</p>';}
+ if(currentUser&&['owner','admin'].includes(currentRole)){
+  const trash=await read(db.from('site_pages').select('id,slug,title,deleted_at,page_type').not('deleted_at','is',null).order('deleted_at',{ascending:false}).limit(100),'page recycle bin');
+  if(Array.isArray(trash))trashedPages=trash;
+ }
+ const current=sitePages.find(p=>p.slug===currentView&&p.is_public);
+ $('#page-title').textContent=names[currentView]||current?.title||(currentView.startsWith('media-')?'分享资源':currentView.startsWith('post-')?'分享记录':'首页');
+}
+
+function setAuthTab(tab){
+ authTab=tab;magicSent=false;$('#auth-otp').value='';
+ document.querySelectorAll('[data-auth-tab]').forEach(b=>b.classList.toggle('selected',b.dataset.authTab===tab));
+ $('#password-label').classList.toggle('hidden',tab==='magic'||tab==='reset');
+ $('#otp-label').classList.add('hidden');$('#auth-otp').required=false;
+ $('#auth-password').required=tab==='signin'||tab==='signup';
+ $('#auth-submit').textContent=({signin:'登录',signup:'创建账户',magic:'发送登录链接',reset:'发送重置邮件'})[tab];
+ $('#auth-note').textContent=({signin:'使用邮箱和密码登录。',signup:'注册后需要确认邮箱，确认链接会返回本站。',magic:'登录链接会发送到邮箱。打开邮件中的确认按钮即可登录，不需要输入验证码。',reset:'我们会向你的邮箱发送密码重置链接。'})[tab];
+ $('#auth-status').textContent='';
+}
+async function authSubmit(e){
+ e.preventDefault();if(!db)return;
+ const email=$('#auth-email').value.trim(),password=$('#auth-password').value;
+ $('#auth-submit').disabled=true;
+ try{
+  let result;
+  if(authTab==='signup'){
+   result=await db.auth.signUp({email,password,options:{emailRedirectTo:CONFIG.siteUrl}});
+   if(!result.error)$('#auth-status').textContent='注册请求已提交。请检查邮箱并确认地址，再返回本站登录。';
+  }else if(authTab==='signin'){
+   result=await db.auth.signInWithPassword({email,password});
+  }else if(authTab==='magic'){
+   result=await db.auth.signInWithOtp({email,options:{emailRedirectTo:CONFIG.siteUrl,shouldCreateUser:false}});
+   if(!result.error)$('#auth-status').textContent='登录链接已发送。请打开邮件中的确认按钮，即可安全登录本站；此流程不需要输入验证码。';
+  }else{
+   result=await db.auth.resetPasswordForEmail(email,{redirectTo:CONFIG.siteUrl+'?flow=recovery'});
+   if(!result.error)$('#auth-status').textContent='密码重置邮件已发送，请打开邮件中的链接后设置新密码。';
+  }
+  if(result?.error)throw result.error;
+  if(result?.data?.session){close('#auth-dialog');say('登录成功');await refreshSession();}
+ }catch(err){$('#auth-status').textContent=err.message||'操作失败，请稍后重试。';}
+ finally{$('#auth-submit').disabled=false;}
+}
+let splashHasStarted=false;
+function startSplashAnimation(){
+ if(splashHasStarted)return;
+ splashHasStarted=true;
+ const mark=$('#splash .splash-mark');
+ if(mark)mark.style.animationPlayState='running';
+ const duration=Math.min(5,Math.max(1,Number(siteBrand.splashDuration)||2))*1000;
+ setTimeout(()=>$('#app').classList.remove('is-hidden'),duration+180);
+}
+let sessionRefreshInFlight=false;
+async function refreshSession(){
+ if(!db||sessionRefreshInFlight)return;
+ sessionRefreshInFlight=true;
+ try{
+  const sessionResult=await Promise.race([db.auth.getSession(),new Promise((_,reject)=>setTimeout(()=>reject(new Error('账户状态查询超时')),5000))]);
+  currentUser=sessionResult.data?.session?.user||null;currentRole='guest';
+  if(currentUser){
+   try{const {data:role,error}=await db.from('site_roles').select('role').eq('user_id',currentUser.id).maybeSingle().abortSignal(AbortSignal.timeout(5000));if(error)throw error;currentRole=role?.role||'member';}
+   catch(error){console.warn('Role lookup deferred:',error);currentRole='member';}
+  }
+  $('#auth-open').textContent=currentUser?'账户设置':'登录 / 注册';
+  $('#admin-open').hidden=!(currentUser&&['owner','admin'].includes(currentRole));
+  $('#rail-account .account-copy b').textContent=currentUser?.email||siteBrand.name||'UL’s Blog';
+  $('#rail-account .account-copy small').textContent=currentUser?'已登录':'个人数字空间';
+ }catch(error){console.warn('Session lookup deferred:',error);}
+ finally{sessionRefreshInFlight=false;}
+ const hash=decodeURIComponent(location.hash.replace(/^#/,''));if(hash==='profile'||hash==='thoughts'){history.replaceState({},document.title,location.pathname+'#home');currentView='home';}else if(hash.startsWith('media-')||hash.startsWith('post-'))currentView=hash;else if(names[hash])currentView=hash;
+ startSplashAnimation();
+ const results=await Promise.allSettled([fetchPosts(),loadSideData()]);
+ if(results.some(x=>x.status==='rejected'))console.warn('Some initial data sources were unavailable.');
+ await render();subscribeContentChanges();
+ const flow=new URLSearchParams(location.search).get('flow');if(currentUser&&['recovery','invite'].includes(flow)&&!recoveryDialogOpened){recoveryMode=flow;$('#reset-complete-dialog h2').textContent=flow==='invite'?'设置账户密码':'重置账户密码';$('#reset-complete-form .form-note').textContent=flow==='invite'?'邀请已确认。请设置一个只有您自己知道的密码，完成账户启用。':'请设置新的登录密码。';recoveryDialogOpened=true;setTimeout(()=>open('#reset-complete-dialog'),120);}
+}
+
+async function reauth(){
+ if(!currentUser)throw new Error('请先登录。');
+ const {error}=await db.auth.reauthenticate();if(error)throw error;
+ reauthPending=true;reauthNonce='';reauthenticatedAt=0;
+ $('#reauth-code-label').classList.remove('hidden');$('#reauth-code').value='';
+ $('#security-status').textContent='验证码已发送到当前邮箱。请输入验证码，再点击“发送 / 验证”完成身份确认。';
+}
+async function requireRecentReauth(){
+ if(reauthNonce&&Date.now()-reauthenticatedAt<5*60*1000)return true;
+ if(!reauthPending){await reauth();throw new Error('验证码已发送。请在“身份重新验证”区域输入验证码并确认，再重新提交操作。');}
+ const code=$('#reauth-code').value.trim();
+ if(!code)throw new Error('请先在“身份重新验证”区域输入邮件验证码并确认。');
+ reauthNonce=code;reauthenticatedAt=Date.now();reauthPending=false;
+ return true;
+}
+async function securityHandlers(){
+ $('#reauth-form').onsubmit=async e=>{
+  e.preventDefault();
+  try{
+   if(!reauthPending){await reauth();return;}
+   const code=$('#reauth-code').value.trim();if(!code)throw new Error('请输入邮件验证码。');
+   reauthNonce=code;reauthenticatedAt=Date.now();reauthPending=false;
+   $('#security-status').textContent='身份验证已就绪。请在 5 分钟内重新提交刚才的敏感操作。';
+  }catch(err){$('#security-status').textContent=err.message;}
+ };
+ $('#change-email-form').onsubmit=async e=>{
+  e.preventDefault();
+  try{
+   await requireRecentReauth();
+   const email=$('#new-email').value.trim();
+   const {error}=await db.auth.updateUser({email,nonce:reauthNonce},{emailRedirectTo:CONFIG.siteUrl});
+   if(error)throw error;
+   reauthNonce='';reauthenticatedAt=0;
+   $('#security-status').textContent='邮箱变更验证邮件已发送。请按项目的邮箱变更确认设置完成验证。';
+  }catch(err){$('#security-status').textContent=err.message;}
+ };
+ $('#change-password-form').onsubmit=async e=>{
+  e.preventDefault();
+  try{
+   const p=$('#new-password').value;
+   if(p!==$('#new-password-confirm').value)throw new Error('两次输入的密码不一致。');
+   await requireRecentReauth();
+   const {error}=await db.auth.updateUser({password:p,nonce:reauthNonce});
+   if(error)throw error;
+   reauthNonce='';reauthenticatedAt=0;
+   $('#security-status').textContent='密码已更新。';
+   $('#new-password').value='';$('#new-password-confirm').value='';
+  }catch(err){$('#security-status').textContent=err.message;}
+ };
+ $('#signout-button').onclick=async()=>{
+  const {error}=await db.auth.signOut();if(error)return say(error.message);
+  close('#settings-dialog');say('已退出登录');await refreshSession();
+ };
+}
+async function composeSubmit(e){
+ e.preventDefault();if(!currentUser){open('#auth-dialog');return;}
+ const section=$('#post-section').value,title=$('#post-title').value.trim();
+ const contentHtml=sanitizeRichHtml($('#compose-editor').innerHTML),body=postPlainText(contentHtml),attachments=postEditorAttachments.compose||[];
+ if(!body&&!attachments.length&&!contentHtml.includes('<img')){say('请先填写正文、插入图片或添加附件');return;}
+ const submit=$('#compose-form button[type="submit"]');submit.disabled=true;
+ try{
+  const {data:created,error}=await db.from('posts').insert({
+   author_id:currentUser.id,section,category:section,title,body:body||'[含图片/附件]',content_html:contentHtml,attachments,
+   visibility:'public',status:'published',published_at:new Date().toISOString()
+  }).select('id,author_id,section,title,body,content_html,attachments,created_at,published_at,visibility,status').single();
+  if(error)throw error;
+  if(!created?.id)throw new Error('数据库没有返回新记录，暂时无法确认发布成功。');
+  $('#compose-editor').innerHTML='';$('#post-title').value='';postEditorAttachments.compose=[];renderRichAttachmentList('compose');close('#compose-dialog');
+  await fetchPosts();if(!posts.some(post=>post.id===created.id))posts.unshift(created);
+  currentView=section;location.hash=section;$('#page-title').textContent=names[section]||'内容';
+  await render();window.scrollTo({top:0,behavior:'smooth'});say('发布成功，正文和附件已一并保存');
+ }catch(error){console.error('Post publish failed:',error);say('发布失败：'+(error.message||'请稍后重试'));}
+ finally{submit.disabled=false;}
+}
+async function inviteSubmit(e){e.preventDefault();if(!currentUser)return;const {data:{session}}=await db.auth.getSession();try{const res=await fetch(CONFIG.url+'/functions/v1/invite-user',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+session.access_token,'apikey':CONFIG.key},body:JSON.stringify({email:$('#invite-email').value.trim(),redirectTo:CONFIG.siteUrl+'?flow=invite'})});const body=await res.json();if(!res.ok)throw new Error(body.error||'邀请失败');$('#invite-status').textContent='邀请邮件已发送。';$('#invite-email').value='';}catch(err){$('#invite-status').textContent=err.message;}}
+function initSearch(){const run=q=>{const term=q.trim().toLowerCase();if(!term)return;const results=posts.filter(p=>((p.title||'')+' '+p.body).toLowerCase().includes(term));currentView='search';$('#page-title').textContent='搜索';$('#timeline').innerHTML='<header class="feed-header"><h1>搜索结果</h1><p>关键词：'+escapeHTML(q)+'</p></header>'+(results.length?results.map(postCard).join(''):'<div class="empty-state">没有找到匹配的公开记录。</div>');wireButtons();};$('#search-toggle').onclick=()=>$('#search-form').classList.toggle('hidden');$('#search-close').onclick=()=>$('#search-form').classList.add('hidden');$('#search-form').onsubmit=e=>{e.preventDefault();run($('#search-input').value)};$('#side-search-form').onsubmit=e=>{e.preventDefault();run($('#side-search').value)};}
+async function recoverySubmit(e){
+ e.preventDefault();
+ const p=$('#recovery-password').value;
+ if(p!==$('#recovery-password-confirm').value){$('#recovery-status').textContent='两次输入的密码不一致。';return;}
+ try{
+  const {error}=await db.auth.updateUser({password:p});if(error)throw error;
+  $('#recovery-status').textContent=recoveryMode==='invite'?'账户已启用，密码设置成功。请使用新密码登录。':'密码已更新，请使用新密码登录。';
+  history.replaceState({},document.title,location.pathname+location.hash);recoveryDialogOpened=false;recoveryMode='recovery';
+  $('#recovery-password').value='';$('#recovery-password-confirm').value='';
+  setTimeout(()=>close('#reset-complete-dialog'),900);
+ }catch(err){$('#recovery-status').textContent=err.message||'密码更新失败。';}
+}
+function init(){
+ document.addEventListener('contextmenu',event=>{if(event.target.closest?.('.award-image-guard'))event.preventDefault();});document.addEventListener('dragstart',event=>{if(event.target.closest?.('.award-image-guard'))event.preventDefault();});
+ const splash=$('#splash');splash?.addEventListener('animationend',()=>$('#app')?.classList.remove('is-hidden'),{once:true});startSplashAnimation();render();
+ setTimeout(()=>$('#app')?.classList.remove('is-hidden'),2600);
+ document.querySelectorAll('[data-auth-tab]').forEach(b=>b.onclick=()=>setAuthTab(b.dataset.authTab));
+ $('#auth-open').onclick=()=>currentUser?open('#settings-dialog'):open('#auth-dialog');$('#admin-open').onclick=()=>setView('oa');
+ $('#auth-form').onsubmit=authSubmit;$('#compose-open').onclick=()=>currentUser?open('#compose-dialog'):open('#auth-dialog');
+ $('#compose-form').onsubmit=composeSubmit;wireRichEditor('compose');$('#invite-form').onsubmit=inviteSubmit;$('#reset-complete-form').onsubmit=recoverySubmit;
+ $('#rail-account').onclick=()=>currentUser?open('#settings-dialog'):open('#auth-dialog');initSearch();securityHandlers();
+ const hash=decodeURIComponent(location.hash.replace(/^#/,''));
+ if(hash==='profile'||hash==='thoughts'){history.replaceState({},document.title,location.pathname+'#home');currentView='home';}
+ else if(hash.startsWith('media-')||hash.startsWith('post-')||names[hash])currentView=hash;
+ setAuthTab('signin');
+ ensureSupabaseClient().then(client=>{
+  client.auth.onAuthStateChange(()=>{refreshSession();});
+  refreshSession();
+ }).catch(error=>{
+  console.warn('UL Blog data service unavailable:',error);
+  say('数据服务暂不可用，已进入离线浏览模式');
+  render();
+ });
+ window.addEventListener('hashchange',()=>{const v=decodeURIComponent(location.hash.replace(/^#/,''));
+  if(names[v]||v.startsWith('media-')||v.startsWith('post-')||sitePages.some(p=>p.slug===v&&p.is_public&&p.status!=='archived'))setView(v);
+ });
+ document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&Date.now()-lastContentSync>15000)refreshSiteContent({keepView:true});});
+ window.addEventListener('focus',()=>{if(Date.now()-lastContentSync>15000)refreshSiteContent({keepView:true});});
+}
+document.addEventListener('DOMContentLoaded',init);
+})(););
+ let max=0;
+ sitePages.forEach(p=>{const m=String(p.slug||'').match(pattern);if(m)max=Math.max(max,Number(m[1])||0);});
+ return prefix+'-'+String(max+1).padStart(2,'0');
+}
+function nextPageSortOrder(parentId){
+ const siblings=sitePages.filter(p=>(p.parent_id||null)===(parentId||null)&&!p.deleted_at);
+ const max=siblings.reduce((n,p)=>Math.max(n,Number(p.sort_order)||0),parentId?90:-10);
+ return max+10;
+}
 function pageAdminMarkup(){
  const parentOptions=sitePages.filter(p=>!p.deleted_at).map(p=>'<option value="'+p.id+'">'+escapeHTML(p.title)+' /'+escapeHTML(p.slug)+'</option>').join('');
  return `<div class="page-manager-shell">
