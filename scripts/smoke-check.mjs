@@ -51,6 +51,8 @@ assert.ok(app.includes('网页未允许读取原图'), 'clipboard CORS failure g
 assert.ok(app.includes("editor.addEventListener('drop'"), 'drag-and-drop image upload missing');
 assert.ok(app.includes('renderPostMediaPreview'), 'social feed image preview missing');
 assert.ok(app.includes('observePostImpressions'), 'post impression metric tracking missing');
+assert.ok(app.includes('data-post-metric="likes"') && app.includes('data-post-metric="reposts"') && app.includes('data-post-metric="replies"'), 'live social metric labels missing');
+assert.ok(app.includes('function updatePostMetric'), 'live social metric refresh missing');
 assert.ok(app.includes('author:profiles!posts_author_id_fkey'), 'social author profile binding missing');
 assert.ok(app.includes("location.href='./admin/index.html#oa'"), 'main site does not link to standalone admin');
 assert.ok(app.includes('https?:\\/\\/'), 'HTTP/HTTPS URL validation not found');
@@ -79,7 +81,7 @@ for (const [path, route] of Object.entries(routePages)) {
   const html = read('../' + path);
   assert.ok(html.includes('<base href="../">'), `${path}: missing root asset base`);
   assert.ok(html.includes(`data-admin-page="${route}"`), `${path}: incorrect route identity`);
-  assert.ok(html.includes('site.js?v=31'), `${path}: stale JS cache token`);
+  assert.ok(html.includes('site.js?v=32'), `${path}: stale JS cache token`);
   assert.ok(html.includes('site.css?v=30'), `${path}: stale CSS cache token`);
 }
 const manifest = JSON.parse(read('../manifest.webmanifest'));
@@ -92,7 +94,7 @@ assert.ok(app.includes("conversation-files"), 'private conversation attachment u
 assert.ok(app.includes("service_cases"), 'service case client binding missing');
 const rootHtml = read('../index.html');
 assert.ok(rootHtml.includes('manifest.webmanifest'), 'PWA manifest is not linked from the site root');
-assert.ok(rootHtml.includes('site.js?v=31'), 'root JavaScript cache token is stale');
+assert.ok(rootHtml.includes('site.js?v=32'), 'root JavaScript cache token is stale');
 assert.ok(rootHtml.includes('site.css?v=30'), 'root CSS cache token is stale');
 const schema = read('../supabase/sql/site_editor_drafts.sql');
 assert.ok(schema.includes('enable row level security'), 'RLS not enabled in schema reference');
