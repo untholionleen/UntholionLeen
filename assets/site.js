@@ -325,9 +325,10 @@ const adminPages={
  messages:{title:'站内沟通',subtitle:'会话、群组、频道和消息记录。'},
  system:{title:'系统与安全审计',subtitle:'系统状态、操作审计、页面版本与安全边界。'}
 };
-function adminNavMarkup(active){const visible=({owner:Object.keys(adminPages),admin:Object.keys(adminPages),section_manager:['dashboard','pages','content','cases','reviews'],reviewer:['dashboard','cases','reviews'],auditor:['dashboard','system']})[currentRole]||['dashboard'];return Object.entries(adminPages).filter(([key])=>visible.includes(key)).map(([key,item])=>'<a class="admin-nav-link '+(key===active?'active':'')+'" href="./admin/'+adminPageFile(key)+'.html#oa"><b>'+escapeHTML(item.title)+'</b><small>'+escapeHTML(item.subtitle)+'</small></a>').join('');}
+function adminAllowedPages(){return ({owner:Object.keys(adminPages),admin:Object.keys(adminPages),section_manager:['dashboard','pages','content','cases','reviews'],reviewer:['dashboard','cases','reviews'],auditor:['dashboard','system']})[currentRole]||['dashboard'];}
+function adminNavMarkup(active){const visible=adminAllowedPages();return Object.entries(adminPages).filter(([key])=>visible.includes(key)).map(([key,item])=>'<a class="admin-nav-link '+(key===active?'active':'')+'" href="./admin/'+adminPageFile(key)+'.html#oa"><b>'+escapeHTML(item.title)+'</b><small>'+escapeHTML(item.subtitle)+'</small></a>').join('');}
 function renderAdminDashboardMarkup(){
- const cards=Object.entries(adminPages).filter(([key])=>key!=='dashboard').map(([key,item])=>'<a class="admin-dashboard-card" href="./admin/'+adminPageFile(key)+'.html#oa"><span class="admin-card-kicker">MANAGEMENT</span><b>'+escapeHTML(item.title)+'</b><small>'+escapeHTML(item.subtitle)+'</small><span class="admin-card-action">进入管理 →</span></a>').join('');
+ const allowed=adminAllowedPages();const cards=Object.entries(adminPages).filter(([key])=>key!=='dashboard'&&allowed.includes(key)).map(([key,item])=>'<a class="admin-dashboard-card" href="./admin/'+adminPageFile(key)+'.html#oa"><span class="admin-card-kicker">MANAGEMENT</span><b>'+escapeHTML(item.title)+'</b><small>'+escapeHTML(item.subtitle)+'</small><span class="admin-card-action">进入管理 →</span></a>').join('');
  return '<section class="admin-dashboard-welcome"><span class="eyebrow">UL’S BLOG · ADMIN WORKSPACE</span><h2>管理工作台</h2><p>从这里管理网站内容、页面结构、媒体资源与账户安全。修改内容不需要编写代码。</p></section><section class="admin-dashboard-grid">'+cards+'</section><section class="content-block admin-system-note"><h2>工作原则</h2><p>先保存草稿，再预览，确认后发布。页面编辑器采用本地与 Supabase 双重草稿保存；正式发布仍以数据库权限和审核状态为准。</p><p class="muted">静态站点由 GitHub Pages 提供，Supabase 负责身份认证、数据库和文件存储。</p></section>';
 }
 function renderAdminHomeHubMarkup(){
@@ -336,7 +337,7 @@ function renderAdminHomeHubMarkup(){
  return '<section class="admin-dashboard-welcome"><span class="eyebrow">HOMEPAGE MANAGEMENT</span><h2>首页管理</h2><p>主页的每一个组件都有单独管理页面。保存后返回用户端即可查看更新结果。</p></section><section class="admin-dashboard-grid">'+cards+'</section>';
 }
 function renderAdminPageMarkup(page){
- const selected=adminPages[page]?page:'dashboard';
+ const allowed=adminAllowedPages();const selected=adminPages[page]&&allowed.includes(page)?page:'dashboard';
  const doc=new DOMParser().parseFromString(buildAdminSectionsMarkup(),'text/html');
  const dateSection=[...doc.querySelectorAll('section.content-block')].find(x=>x.querySelector('h2')?.textContent.includes('重要日期'));
  const awardSection=[...doc.querySelectorAll('section.content-block')].find(x=>x.querySelector('h2')?.textContent.includes('荣誉证书'));
