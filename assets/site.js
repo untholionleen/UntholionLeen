@@ -325,7 +325,7 @@ const adminPages={
  messages:{title:'站内沟通',subtitle:'会话、群组、频道和消息记录。'},
  system:{title:'系统与安全',subtitle:'系统状态、数据保护、备份说明与安全边界。'}
 };
-function adminNavMarkup(active){return Object.entries(adminPages).map(([key,item])=>'<a class="admin-nav-link '+(key===active?'active':'')+'" href="./admin/'+adminPageFile(key)+'.html#oa"><b>'+escapeHTML(item.title)+'</b><small>'+escapeHTML(item.subtitle)+'</small></a>').join('');}
+function adminNavMarkup(active){const visible=({owner:Object.keys(adminPages),admin:Object.keys(adminPages),section_manager:['dashboard','cases'],reviewer:['dashboard','cases','reviews'],auditor:['dashboard','system']})[currentRole]||['dashboard'];return Object.entries(adminPages).filter(([key])=>visible.includes(key)).map(([key,item])=>'<a class="admin-nav-link '+(key===active?'active':'')+'" href="./admin/'+adminPageFile(key)+'.html#oa"><b>'+escapeHTML(item.title)+'</b><small>'+escapeHTML(item.subtitle)+'</small></a>').join('');}
 function renderAdminDashboardMarkup(){
  const cards=Object.entries(adminPages).filter(([key])=>key!=='dashboard').map(([key,item])=>'<a class="admin-dashboard-card" href="./admin/'+adminPageFile(key)+'.html#oa"><span class="admin-card-kicker">MANAGEMENT</span><b>'+escapeHTML(item.title)+'</b><small>'+escapeHTML(item.subtitle)+'</small><span class="admin-card-action">进入管理 →</span></a>').join('');
  return '<section class="admin-dashboard-welcome"><span class="eyebrow">UL’S BLOG · ADMIN WORKSPACE</span><h2>管理工作台</h2><p>从这里管理网站内容、页面结构、媒体资源与账户安全。修改内容不需要编写代码。</p></section><section class="admin-dashboard-grid">'+cards+'</section><section class="content-block admin-system-note"><h2>工作原则</h2><p>先保存草稿，再预览，确认后发布。页面编辑器采用本地与 Supabase 双重草稿保存；正式发布仍以数据库权限和审核状态为准。</p><p class="muted">静态站点由 GitHub Pages 提供，Supabase 负责身份认证、数据库和文件存储。</p></section>';
@@ -417,13 +417,13 @@ async function renderAdminCases(){
    b.disabled=false;if(error)return say('保存失败：'+error.message);
    say('事项已更新，系统已记录状态变更');await renderAdminCases();
   });
-  box.querySelectorAll('[data-case-task]').forEach(b=>b.onclick=()=>{const form=$('#review-task-form');if(form){form.classList.remove('hidden');$('#review-case-id').value=b.dataset.caseTask;form.scrollIntoView({behavior:'smooth',block:'center'});}});
+  box.querySelectorAll('[data-case-task]').forEach(b=>b.onclick=()=>{try{sessionStorage.setItem('ulblog-review-case-id',b.dataset.caseTask);}catch(e){}location.href='./admin/reviews.html#oa';});
  };
  $('#admin-case-search')?.addEventListener('input',draw);$('#admin-case-filter')?.addEventListener('change',draw);draw();
 }
 function reviewTaskAdminMarkup(){
  const canAssign=['owner','admin'].includes(currentRole);
- return '<section class="content-block"><div class="section-heading"><div><span class="eyebrow">REVIEW WORKFLOW</span><h2>审核任务</h2></div><button type="button" class="pill-outline" id="review-refresh">刷新</button></div>'+(canAssign?'<form id="review-task-form" class="social-editor hidden"><input type="hidden" id="review-case-id"><label>事项 UUID<input id="review-case-id-display" disabled placeholder="从事项中心自动带入"></label><label>审核人 UUID<input id="reviewer-id" required placeholder="已授权审核人员的用户 UUID"></label><label>审核说明<textarea id="review-instructions" rows="3" maxlength="3000"></textarea></label><label>截止日期<input id="review-due" type="date"></label><div class="form-actions"><button class="pill-white" type="submit">创建审核任务</button><button type="button" class="pill-outline" id="review-cancel">取消</button></div></form>':'<p class="muted">这里显示分派给您的审核任务。请按任务要求完成审核并填写意见。</p>')+'<div id="review-task-list"><p class="muted">正在读取审核任务…</p></div></section>';
+ return '<section class="content-block"><div class="section-heading"><div><span class="eyebrow">REVIEW WORKFLOW</span><h2>审核任务</h2></div><button type="button" class="pill-outline" id="review-refresh">刷新</button></div>'+(canAssign?'<form id="review-task-form" class="social-editor hidden"><input type="hidden" id="review-case-id"><label>事项 UUID<input id="review-case-id-display" readonly placeholder="从事项中心自动带入"></label><label>审核人 UUID<input id="reviewer-id" required placeholder="已授权审核人员的用户 UUID"></label><label>审核说明<textarea id="review-instructions" rows="3" maxlength="3000"></textarea></label><label>截止日期<input id="review-due" type="date"></label><div class="form-actions"><button class="pill-white" type="submit">创建审核任务</button><button type="button" class="pill-outline" id="review-cancel">取消</button></div></form>':'<p class="muted">这里显示分派给您的审核任务。请按任务要求完成审核并填写意见。</p>')+'<div id="review-task-list"><p class="muted">正在读取审核任务…</p></div></section>';
 }
 async function renderReviewTasks(){
  const box=$('#review-task-list');if(!box||!db)return;
@@ -538,7 +538,8 @@ function wireAdminReviews(){
  $('#review-cancel')?.addEventListener('click',()=>$('#review-task-form')?.classList.add('hidden'));
  const form=$('#review-task-form');
  if(form&&['owner','admin'].includes(currentRole)){
-  form.onsubmit=async e=>{e.preventDefault();const caseId=$('#review-case-id').value.trim(),reviewerId=$('#reviewer-id').value.trim();if(!/^[0-9a-f-]{36}$/i.test(caseId)||!/^[0-9a-f-]{36}$/i.test(reviewerId))return say('事项 UUID 或审核人 UUID 格式不正确。');
+  try{const pending=sessionStorage.getItem('ulblog-review-case-id');if(pending){$('#review-case-id').value=pending;$('#review-case-id-display').value=pending;sessionStorage.removeItem('ulblog-review-case-id');}}catch(e){}
+  form.onsubmit=async e=>{e.preventDefault();const caseId=$('#review-case-id-display').value.trim()||$('#review-case-id').value.trim(),reviewerId=$('#reviewer-id').value.trim();if(!/^[0-9a-f-]{36}$/i.test(caseId)||!/^[0-9a-f-]{36}$/i.test(reviewerId))return say('事项 UUID 或审核人 UUID 格式不正确。');
    const {error}=await db.from('review_tasks').insert({case_id:caseId,reviewer_id:reviewerId,assigned_by:currentUser.id,instructions:$('#review-instructions').value.trim(),due_at:$('#review-due').value?new Date($('#review-due').value+'T23:59:59').toISOString():null});
    if(error)return say('创建审核任务失败：'+error.message);form.classList.add('hidden');say('审核任务已分派');await renderReviewTasks();
   };
@@ -1243,6 +1244,10 @@ async function recoverySubmit(e){
   setTimeout(()=>close('#reset-complete-dialog'),900);
  }catch(err){$('#recovery-status').textContent=err.message||'密码更新失败。';}
 }
+function registerPwaWorker(){
+ if(!('serviceWorker' in navigator))return;
+ window.addEventListener('load',()=>navigator.serviceWorker.register('./service-worker.js',{scope:'./'}).catch(error=>console.warn('UL Blog offline app registration failed:',error)));
+}
 function init(){
  document.addEventListener('contextmenu',event=>{if(event.target.closest?.('.award-image-guard'))event.preventDefault();});document.addEventListener('dragstart',event=>{if(event.target.closest?.('.award-image-guard'))event.preventDefault();});
  const splash=$('#splash');splash?.addEventListener('animationend',()=>$('#app')?.classList.remove('is-hidden'),{once:true});startSplashAnimation();render();
@@ -1254,8 +1259,8 @@ function init(){
  $('#rail-account').onclick=()=>currentUser?open('#settings-dialog'):open('#auth-dialog');initSearch();securityHandlers();
  const hash=decodeURIComponent(location.hash.replace(/^#/,''));
  if(hash==='profile'){history.replaceState({},document.title,location.pathname+'#home');currentView='home';}
- else if(hash.startsWith('media-')||hash.startsWith('post-')||names[hash])currentView=hash;
- setAuthTab('signin');
+ else if(hash.startsWith('media-')||hash.startsWith('post-')||hash.startsWith('user-')||names[hash])currentView=hash;
+ setAuthTab('signin');registerPwaWorker();
  ensureSupabaseClient().then(client=>{
   client.auth.onAuthStateChange(()=>{refreshSession();});
   refreshSession();
@@ -1265,7 +1270,7 @@ function init(){
   render();
  });
  window.addEventListener('hashchange',()=>{const v=decodeURIComponent(location.hash.replace(/^#/,''));
-  if(names[v]||v.startsWith('media-')||v.startsWith('post-')||sitePages.some(p=>p.slug===v&&p.is_public&&p.status==='published'&&!p.deleted_at))setView(v);
+  if(names[v]||v.startsWith('media-')||v.startsWith('post-')||v.startsWith('user-')||sitePages.some(p=>p.slug===v&&p.is_public&&p.status==='published'&&!p.deleted_at))setView(v);
  });
  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&Date.now()-lastContentSync>15000)refreshSiteContent({keepView:true});});
  window.addEventListener('focus',()=>{if(Date.now()-lastContentSync>15000)refreshSiteContent({keepView:true});});
