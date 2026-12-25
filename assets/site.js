@@ -43,7 +43,8 @@ async function renderSharedPost(id){
  const box=$('#timeline');box.innerHTML='<div class="loading-state">正在读取文章内容…</div>';
  const {data,error}=await db.from('posts').select('id,author_id,section,category,title,body,content_html,attachments,created_at,published_at,visibility,status,view_count,like_count,repost_count,reply_count').eq('id',id).maybeSingle();
  if(error||!data){box.innerHTML='<div class="empty-state"><h2>这篇文章暂时无法访问</h2><p>文章可能已撤回，或当前账户没有查看权限。</p><button type="button" class="pill-outline" data-view="home">返回首页</button></div>';wireButtons();return;}
- const section=data.section||data.category||'home',sectionName=postSectionName(section),isPrivate=data.status!=='published'||data.visibility!=='public',html=renderPostContent(data);\n if(!isPrivate&&await recordPostView(data))data.view_count=(Number(data.view_count)||0)+1;
+ const section=data.section||data.category||'home',sectionName=postSectionName(section),isPrivate=data.status!=='published'||data.visibility!=='public',html=renderPostContent(data);
+ if(!isPrivate&&await recordPostView(data))data.view_count=(Number(data.view_count)||0)+1;
  const {data:comments,error:commentError}=await db.from('post_comments').select('id,author_id,body,created_at').eq('post_id',id).eq('status','published').order('created_at',{ascending:true}).limit(100);
  const commentRows=commentError?'<p class="muted">评论暂时无法读取。</p>':(comments||[]).map(c=>'<article class="comment-row"><b>用户 · '+escapeHTML(c.author_id.slice(0,8))+'</b><p>'+escapeHTML(c.body)+'</p><small>'+postTimeLabel(c.created_at)+'</small><div class="comment-actions"><button type="button" data-reply-comment="'+escapeHTML(c.id)+'">回复</button><button type="button" data-report-comment="'+escapeHTML(c.id)+'">举报</button></div><div id="comment-reply-'+escapeHTML(c.id)+'"></div></article>').join('')||'<p class="muted">还没有评论，欢迎留下第一条讨论。</p>';
  const author='<button type="button" class="text-link" data-open-user="'+escapeHTML(data.author_id)+'">查看作者主页</button>';
@@ -133,7 +134,8 @@ async function uploadPostAsset(file,key,isImage){
  const allowed=[...imageTypes,'application/pdf','application/zip','application/x-zip-compressed','application/vnd.openxmlformats-officedocument.wordprocessingml.document','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','application/vnd.openxmlformats-officedocument.presentationml.presentation','application/msword','application/vnd.ms-excel','application/vnd.ms-powerpoint','text/plain','text/csv','audio/mpeg','audio/mp4','video/mp4','video/webm'];
  if(!allowed.includes(file.type))throw new Error('暂不支持此文件格式');
  if(file.size>(isImage?15:100)*1024*1024)throw new Error(isImage?'图片不能超过 15 MB':'附件不能超过 100 MB');
- const safeName=file.name.replace(/[^\w.\-\u4e00-\u9fff]/g,'_').slice(-100)||'file';
+ const fallbackExt=file.type==='image/jpeg'?'jpg':(file.type.split('/')[1]||'bin').replace(/[^a-z0-9]/gi,'')||'bin';
+ const safeName=(file.name||('pasted-image-'+Date.now()+'.'+fallbackExt)).replace(/[^\w.\-\u4e00-\u9fff]/g,'_').slice(-100)||('pasted-image.'+fallbackExt);
  const ext=(safeName.split('.').pop()||'bin').toLowerCase().replace(/[^a-z0-9]/g,'')||'bin';
  const path=currentUser.id+'/posts/'+Date.now()+'-'+Math.random().toString(36).slice(2,8)+'.'+ext;
  const {error}=await db.storage.from('site-media').upload(path,file,{upsert:false,contentType:file.type,cacheControl:'3600'});
@@ -160,6 +162,37 @@ function wireRichEditor(key){
   if(action==='file'){toolbar.querySelector('[data-editor-file="attachment"]').click();return;}
   if(action==='link'){const url=prompt('请输入 HTTP 或 HTTPS 链接：','https://');if(url&&/^https?:\/\//i.test(url)){if(url.startsWith('http:')&&!warnIfHttpUrl(url,'正文链接'))return;editor.focus();document.execCommand('createLink',false,url);}else if(url)say('请输入有效的 HTTP 或 HTTPS 链接');return;}
   if(action==='math'){const formula=prompt('输入 LaTeX 公式内容（不需要输入美元符号）：','E=mc^2');if(formula){editor.focus();document.execCommand('insertText',false,'\\('+formula+'\\)');}return;}
+ });
+ editor.addEventListener('paste',async event=>{
+  const clipboard=event.clipboardData;
+  if(!clipboard)return;
+  const imageItems=[...(clipboard.items||[])].filter(item=>item.kind==='file'&&/^image\\//i.test(item.type));
+  let files=imageItems.map(item=>item.getAsFile()).filter(Boolean);
+  if(!files.length)files=[...(clipboard.files||[])].filter(file=>/^image\\//i.test(file.type));
+  if(!files.length)return;
+  event.preventDefault();
+  for(const source of files){
+   try{
+    const ext=source.type==='image/jpeg'?'jpg':(source.type.split('/')[1]||'png').replace(/[^a-z0-9]/gi,'');
+    const file=source.name?source:new File([source],'pasted-image-'+Date.now()+'.'+ext,{type:source.type||'image/png'});
+    await uploadPostAsset(file,key,true);
+    say('剪贴板图片已上传并插入正文');
+   }catch(error){say('剪贴板图片上传失败：'+error.message);}
+  }
+ });
+ editor.addEventListener('dragover',event=>{if([...((event.dataTransfer&&event.dataTransfer.items)||[])].some(item=>item.kind==='file'&&/^image\\//i.test(item.type)))event.preventDefault();});
+ editor.addEventListener('drop',async event=>{
+  const files=[...(event.dataTransfer?.files||[])].filter(file=>/^image\\//i.test(file.type));
+  if(!files.length)return;
+  event.preventDefault();
+  for(const source of files){
+   try{
+    const ext=source.type==='image/jpeg'?'jpg':(source.type.split('/')[1]||'png').replace(/[^a-z0-9]/gi,'');
+    const file=source.name?source:new File([source],'dropped-image-'+Date.now()+'.'+ext,{type:source.type||'image/png'});
+    await uploadPostAsset(file,key,true);
+    say('图片已上传并插入正文');
+   }catch(error){say('图片上传失败：'+error.message);}
+  }
  });
  toolbar.querySelectorAll('[data-editor-file]').forEach(input=>input.addEventListener('change',async()=>{
   const files=[...(input.files||[])];if(!files.length)return;
