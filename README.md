@@ -187,10 +187,9 @@ Project URL：`https://wzpysyebbhordwkfwmaw.supabase.co`
 - 变更评审：GitHub Pull Request #2，需通过检查后再合并。
 
 
-## 独立管理后台（2026-12-25）
+## 独立多页面管理后台（2026-12-25）
 
-
-管理后台采用独立静态页面地址；每一项主要管理功能均有自己的入口：
+管理端使用独立静态页面地址；每一项主要管理功能都有独立 URL，主站登录会话共用，所有路由均在进入内容前检查站点角色。
 
 | 功能 | URL |
 | --- | --- |
@@ -208,19 +207,9 @@ Project URL：`https://wzpysyebbhordwkfwmaw.supabase.co`
 | 账户与成员 | `/admin/accounts.html#oa` |
 | 系统与安全 | `/admin/system.html#oa` |
 
-管理后台现在采用独立静态页面入口，共用认证、数据访问与组件：
+用户端右上角的管理入口跳转到独立工作区；管理端侧栏支持桌面端固定导航及手机端横向菜单。每个页面均提供返回用户端的链接。
 
-| 管理页面 | URL |
-| --- | --- |
-| 总览 | `/admin/index.html#oa` |
-| 首页管理 | `/admin/homepage.html#oa` |
-| 网站结构与分页 | `/admin/pages.html#oa` |
-| 文章与内容 | `/admin/content.html#oa` |
-| 媒体与文件 | `/admin/media.html#oa` |
-| 账户与成员 | `/admin/accounts.html#oa` |
-| 系统与安全 | `/admin/system.html#oa` |
-
-所有管理页面共用主站的 Supabase 会话；入口可直接访问，但页面内容仍需有效登录，且用户角色必须为 `owner` 或 `admin`。隐藏导航不构成安全边界，最终权限由数据库 RLS 决定。
+所有管理页面共用主站 Supabase 会话。当前代码要求用户已经登录，且角色为 `owner` 或 `admin` 才能读取 OA 管理内容。菜单隐藏不是安全边界，最终权限仍由 RLS 和后端策略执行。
 
 ### 页面结构管理
 
