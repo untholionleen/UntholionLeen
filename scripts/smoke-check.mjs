@@ -37,6 +37,8 @@ for (const path of required) {
 
 const app = read('../assets/site.js');
 assert.ok(app.includes('renderAdminPageMarkup'), 'admin routes renderer missing');
+assert.ok(app.includes('brand-logo-lock'), 'fixed LOGO protection panel missing');
+assert.ok(!app.includes('brand-logo-file') && !app.includes('brand-logo-url'), 'brand editor must not allow LOGO replacement');
 assert.ok(app.includes('function persistPageDraftLocal'), 'local page draft persistence missing');
 assert.ok(app.includes('function persistPageDraftCloud'), 'cloud page draft persistence missing');
 assert.ok(app.includes("site_editor_drafts"), 'Supabase editor draft table binding missing');
