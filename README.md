@@ -43,7 +43,9 @@ UL’s Blog 是以个人主页为入口的综合数字门户和个人办公工�
 - 农历日历、重要日期、倒计时、荣誉证书与社交账号管理。
 
 基础版本边界：
-- 消息系统尚未达到 Telegram 全量功能；没有端到端加密、语音/视频通话、消息搜索、完整群组成员管理 UI、推送通知和多设备冲突合并。
+- 动态信息流已支持作者资料、图片预览、曝光浏览量、点赞、评论/回复、转发/引用转发、收藏和分享；剪贴板图片粘贴、拖拽和文件选择均进入上传流程。
+- 私聊、群组、频道和附件具备成员 RLS 与实时消息更新；但消息正文目前以普通文本存储在数据库，**尚无端到端加密（E2EE）**。不得将其描述为 Telegram Secret Chat 等级的加密通信。
+- 尚未达到 X / Telegram 全量功能；语音/视频通话、消息搜索、完整群组成员管理 UI、推送通知、多设备冲突合并、端到端密钥交换和加密备份仍未实现。
 - 没有自动爬取全文、付费数据库镜像或绕过登录/付费限制的能力。
 - 公开内容、业务服务和外链需逐一核验来源、版权、资质和隐私处理要求。
 
@@ -105,10 +107,9 @@ Supabase Project Ref：`wzpysyebbhordwkfwmaw`
 PWA 文件：
 - `manifest.webmanifest`
 - `service-worker.js`
-- `assets/app-icon.svg`
-- `assets/ul-mark.svg`
+- - `assets/ul-mark.svg`
 
-可在 Chrome / Edge 安装为桌面应用；Android Chrome 可添加到主屏幕；iOS Safari 可通过分享菜单添加到主屏幕。离线只缓存静态应用外壳，Supabase 账户、资料、消息、上传和事项办理仍需联网。
+可在 Chrome / Edge 安装为桌面应用；Android Chrome 可添加到主屏幕；iOS Safari 可通过分享菜单添加到主屏幕。PWA 启动图标统一使用受保护的 `assets/ul-mark.svg`；离线只缓存静态应用外壳，Supabase 账户、资料、消息、上传和事项办理仍需联网。
 
 当前未构建 Windows EXE、macOS DMG、Android APK/AAB、iOS IPA 或 ISO。原生包还需要深链 Auth 回调、应用签名/证书、商店设置、权限声明和真实设备测试。ISO 属于启动盘/操作系统镜像，不是常规网页应用发行格式。
 
