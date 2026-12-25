@@ -313,3 +313,15 @@ p,.post-body,.home-profile-copy,.feed-header,.content-block{overflow-wrap:break-
 .download-category-card small{font-size:12px;color:#8b9298;line-height:1.6}
 .download-category-card span{margin-top:auto;font-size:12px;color:#c7cdd2}
 @media(max-width:600px){.download-category-grid{grid-template-columns:1fr}.post-excerpt{font-size:14px}}
+
+
+/* Independent OA workspace and searchable hierarchy */
+.admin-section-nav{position:sticky;top:0;z-index:12;display:flex;gap:8px;overflow-x:auto;padding:12px 14px;margin:0 0 16px;background:rgba(5,6,7,.96);border:1px solid #292e32;border-radius:12px;backdrop-filter:blur(14px);scrollbar-width:thin}
+.admin-section-nav a{flex:0 0 auto;color:#dce1e5;text-decoration:none;border:1px solid #343a40;border-radius:999px;padding:8px 12px;font-size:.82rem;white-space:nowrap}
+.admin-section-nav a:hover,.admin-section-nav a:focus-visible{background:#e9edf0;color:#08090a;outline:none}
+#admin-home-profile,#admin-home-media,#admin-dates,#admin-awards,#admin-social,#admin-pages,#admin-brand,#admin-media,#admin-posts,#admin-account{scroll-margin-top:88px}
+#page-parent-search{margin-bottom:8px}
+#page-parent optgroup{font-weight:700;color:#c8d0d6;background:#0b0e10}
+#page-parent option{font-weight:400;color:#eef2f4;background:#111519}
+.page-manager-toolbar{align-items:center}
+@media(max-width:760px){.admin-section-nav{top:0;margin-left:-4px;margin-right:-4px;border-radius:0}.admin-section-nav a{padding:8px 10px;font-size:.76rem}}
