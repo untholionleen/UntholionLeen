@@ -511,7 +511,8 @@ async function renderConversationList(){
 }
 async function renderMessageThread(id){
  const box=$('#message-thread'),form=$('#message-send-form');if(!box||!id)return;
- const [messageResult,membershipResult]=await Promise.all([db.from('messages').select('id,sender_id,body,created_at,attachment_path').eq('conversation_id',id).is('deleted_at',null).order('created_at',{ascending:true}).limit(150),db.from('conversation_members').select('member_role').eq('conversation_id',id).eq('user_id',currentUser.id).maybeSingle()]);\n const {data,error}=messageResult;const canSend=['owner','admin','member'].includes(membershipResult.data?.member_role);
+ const [messageResult,membershipResult]=await Promise.all([db.from('messages').select('id,sender_id,body,created_at,attachment_path').eq('conversation_id',id).is('deleted_at',null).order('created_at',{ascending:true}).limit(150),db.from('conversation_members').select('member_role').eq('conversation_id',id).eq('user_id',currentUser.id).maybeSingle()]);
+ const {data,error}=messageResult;const canSend=['owner','admin','member'].includes(membershipResult.data?.member_role);
  if(error){box.innerHTML='<p class="error-text">'+escapeHTML(error.message)+'</p>';return;}
  const rows=await Promise.all((data||[]).map(async m=>{
   let attachment='';
