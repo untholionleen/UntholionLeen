@@ -30,7 +30,7 @@ const escapeHTML=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;'
 const dateText=s=>{if(!s)return'';const d=new Date(s+'T00:00:00');return Number.isNaN(d.getTime())?s:new Intl.DateTimeFormat('zh-CN',{year:'numeric',month:'2-digit',day:'2-digit'}).format(d)};
 const open=(id)=>$(id).showModal();
 const close=(id)=>$(id).close();
-function setView(view){window.__ulBlogFlushPageDraft?.();if(view==='profile')view='home';if(/^media-[a-z0-9]{6,20}$/i.test(view)||/^post-[0-9a-f-]{36}$/i.test(view)){currentView=view;location.hash=view;$('#page-title').textContent=view.startsWith('media-')?'分享资源':'分享记录';render();window.scrollTo({top:0,behavior:'smooth'});return;}const page=sitePages.find(p=>p.slug===view&&p.is_public&&p.status==='published'&&!p.deleted_at);if(!names[view]&&!page)view='home';if(page&&page.page_type==='link'&&page.external_url){window.open(page.external_url,'_blank','noopener,noreferrer');return;}currentView=view;currentPage=page||null;location.hash=view;$('#page-title').textContent=names[view]||page?.title||'页面';document.querySelectorAll('[data-view]').forEach(a=>a.classList.toggle('active',a.dataset.view===view));render();window.scrollTo({top:0,behavior:'smooth'});}
+function setView(view){window.__ulBlogFlushPageDraft?.();if(view==='profile')view='home';if(/^media-[a-z0-9]{6,20}$/i.test(view)||/^post-[0-9a-f-]{36}$/i.test(view)||/^user-[0-9a-f-]{36}$/i.test(view)){currentView=view;location.hash=view;$('#page-title').textContent=view.startsWith('media-')?'分享资源':'分享记录';render();window.scrollTo({top:0,behavior:'smooth'});return;}const page=sitePages.find(p=>p.slug===view&&p.is_public&&p.status==='published'&&!p.deleted_at);if(!names[view]&&!page)view='home';if(page&&page.page_type==='link'&&page.external_url){window.open(page.external_url,'_blank','noopener,noreferrer');return;}currentView=view;currentPage=page||null;location.hash=view;$('#page-title').textContent=names[view]||page?.title||'页面';document.querySelectorAll('[data-view]').forEach(a=>a.classList.toggle('active',a.dataset.view===view));render();window.scrollTo({top:0,behavior:'smooth'});}
 async function copyLink(url){const target=new URL(url,location.href).href;try{if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(target);say('链接已复制到剪贴板');}else window.prompt('复制此链接：',target);}catch(error){say('复制失败：'+error.message);}}
 function shareEndpoint(kind,params){
  const url=new URL(CONFIG.url+'/functions/v1/share');
@@ -44,8 +44,21 @@ async function renderSharedPost(id){
  const {data,error}=await db.from('posts').select('id,author_id,section,category,title,body,content_html,attachments,created_at,published_at,visibility,status').eq('id',id).maybeSingle();
  if(error||!data){box.innerHTML='<div class="empty-state"><h2>这篇文章暂时无法访问</h2><p>文章可能已撤回，或当前账户没有查看权限。</p><button type="button" class="pill-outline" data-view="home">返回首页</button></div>';wireButtons();return;}
  const section=data.section||data.category||'home',sectionName=postSectionName(section),isPrivate=data.status!=='published'||data.visibility!=='public',html=renderPostContent(data);
- box.innerHTML='<header class="feed-header post-detail-header"><button type="button" class="pill-outline" data-view="'+escapeHTML(section)+'">← 返回'+escapeHTML(sectionName)+'</button><p class="post-category">'+escapeHTML(sectionName)+(isPrivate?' · 管理预览':'')+'</p><h1>'+escapeHTML(data.title||'无标题文章')+'</h1><p>Untholion Leen · '+(isPrivate?'尚未公开':'发布于')+' '+dateText((data.published_at||data.created_at||'').slice(0,10))+'</p><button type="button" class="pill-outline" data-share-url="'+escapeHTML(shareEndpoint('post',{id:data.id}))+'" data-share-title="'+escapeHTML(data.title||'UL’s Blog')+'">分享文章</button></header><article class="content-block post-detail-content"><div class="post-body">'+html+'</div></article>';
+ const {data:comments,error:commentError}=await db.from('post_comments').select('id,author_id,body,created_at').eq('post_id',id).eq('status','published').order('created_at',{ascending:true}).limit(100);
+ const commentRows=commentError?'<p class="muted">评论暂时无法读取。</p>':(comments||[]).map(c=>'<article class="comment-row"><b>用户 · '+escapeHTML(c.author_id.slice(0,8))+'</b><p>'+escapeHTML(c.body)+'</p><small>'+dateText((c.created_at||'').slice(0,10))+'</small></article>').join('')||'<p class="muted">还没有评论，欢迎留下第一条讨论。</p>';
+ const author='<button type="button" class="text-link" data-open-user="'+escapeHTML(data.author_id)+'">查看作者主页</button>';
+ const commentForm=currentUser?'<form id="post-comment-form" class="comment-form"><textarea id="post-comment-body" rows="3" maxlength="6000" required placeholder="写下评论或回复…"></textarea><button class="pill-white" type="submit">发表评论</button></form>':'<button type="button" class="pill-outline" id="comment-login">登录后评论</button>';
+ box.innerHTML='<header class="feed-header post-detail-header"><button type="button" class="pill-outline" data-view="'+escapeHTML(section)+'">← 返回'+escapeHTML(sectionName)+'</button><p class="post-category">'+escapeHTML(sectionName)+(isPrivate?' · 管理预览':'')+'</p><h1>'+escapeHTML(data.title||'无标题文章')+'</h1><p>Untholion Leen · '+(isPrivate?'尚未公开':'发布于')+' '+dateText((data.published_at||data.created_at||'').slice(0,10))+' · '+author+'</p><button type="button" class="pill-outline" data-share-url="'+escapeHTML(shareEndpoint('post',{id:data.id}))+'" data-share-title="'+escapeHTML(data.title||'UL’s Blog')+'">分享文章</button></header><article class="content-block post-detail-content"><div class="post-body">'+html+'</div></article><section class="content-block post-discussion"><div class="section-heading"><h2>评论与讨论</h2><span class="muted">'+(comments||[]).length+' 条评论</span></div><div id="post-comment-list">'+commentRows+'</div>'+commentForm+'</section>';
  typesetPostMath();wireButtons();
+}
+async function renderSharedProfile(userId){
+ const box=$('#timeline');box.innerHTML='<div class="loading-state">正在读取用户主页…</div>';
+ const {data:profile,error}=await db.from('profiles').select('id,display_name,username,bio,avatar_url,created_at').eq('id',userId).maybeSingle();
+ if(error||!profile){box.innerHTML='<div class="empty-state"><h2>用户主页暂不可用</h2><button class="pill-outline" data-view="home">返回首页</button></div>';return;}
+ const {data:userPosts}=await db.from('posts').select('id,author_id,section,category,title,body,content_html,attachments,created_at,published_at,visibility,status').eq('author_id',userId).eq('visibility','public').eq('status','published').order('published_at',{ascending:false}).limit(50);
+ let following=false;if(currentUser&&currentUser.id!==userId){const r=await db.from('user_follows').select('followed_id').eq('follower_id',currentUser.id).eq('followed_id',userId).maybeSingle();following=!!r.data;}
+ box.innerHTML='<section class="profile-hero"><span class="eyebrow">USER PROFILE</span><h1>'+escapeHTML(profile.display_name||profile.username||'UL 用户')+'</h1><p>@'+escapeHTML(profile.username||'未设置用户名')+'</p><p>'+escapeHTML(profile.bio||'')+'</p>'+(currentUser&&currentUser.id!==userId?'<button class="pill-white" data-follow-user="'+escapeHTML(userId)+'">'+(following?'取消关注':'关注')+'</button>':'')+'</section><section class="section-intro"><h2>公开动态</h2><p>'+(userPosts||[]).length+' 条公开记录</p></section>'+((userPosts||[]).map(postCard).join('')||'<div class="empty-state">还没有公开动态。</div>');
+ wireButtons();
 }
 
 async function renderSharedMedia(code){const box=$('#timeline');box.innerHTML='<div class="loading-state">正在读取分享资源…</div>';const {data,error}=await db.from('media_assets').select('id,title,public_url,mime_type,file_size,media_kind,share_code,caption').eq('share_code',code).eq('is_public',true).is('deleted_at',null).maybeSingle();if(error||!data){box.innerHTML='<div class="empty-state"><h2>分享资源不存在或已撤回</h2><p>请确认链接是否完整。</p></div>';return;}let preview='';if(data.media_kind==='image')preview='<img class="shared-media-preview" src="'+escapeHTML(data.public_url)+'" alt="'+escapeHTML(data.title)+'">';else if(data.media_kind==='video')preview='<video class="shared-media-preview" controls playsinline preload="metadata" src="'+escapeHTML(data.public_url)+'"></video>';else if(data.media_kind==='audio')preview='<audio controls src="'+escapeHTML(data.public_url)+'"></audio>';else preview='<a class="page-action-button" href="'+escapeHTML(data.public_url)+'" target="_blank" rel="noopener noreferrer" download>下载 / 打开文件</a>';box.innerHTML='<header class="feed-header"><span class="eyebrow">UL’S BLOG · SHARED RESOURCE</span><h1>'+escapeHTML(data.title)+'</h1><p>'+escapeHTML(data.caption||data.mime_type)+' · '+Math.ceil(data.file_size/1024)+' KB</p><div class="page-header-actions"><button class="pill-outline" data-share-url="'+escapeHTML(shareEndpoint('media',{code:data.share_code}))+'" data-share-title="'+escapeHTML(data.title)+'">分享短链接</button><a class="pill-outline" href="'+escapeHTML(data.public_url)+'" target="_blank" rel="noopener noreferrer">打开原文件</a></div></header><section class="content-block shared-media-view">'+preview+'</section>';wireButtons();}
@@ -163,7 +176,7 @@ function postCard(p){
  const slug=p.section||p.category||'home',section=postSectionName(slug);
  const source=postPlainText(p.content_html||p.body||''),excerpt=source.length>260?source.slice(0,260).trim()+'…':source;
  const mediaCount=(Array.isArray(p.attachments)?p.attachments.length:0)+(p.content_html?.match(/<img\\b/gi)||[]).length;
- return '<article class="post post-clickable" data-post-card="'+escapeHTML(p.id)+'"><img class="avatar" src="./assets/ul-mark.svg?v=7" alt="UL"><div class="post-content"><div class="post-meta"><strong>UL’s Blog</strong><small>@untholionleen · '+dateText((p.published_at||p.created_at||'').slice(0,10))+'</small></div><div class="post-category">'+escapeHTML(section)+'</div>'+(p.title?'<h3><a class="post-title-link" href="#post-'+escapeHTML(p.id)+'" data-open-post="'+escapeHTML(p.id)+'">'+escapeHTML(p.title)+'</a></h3>':'')+'<div class="post-excerpt">'+escapeHTML(excerpt||'打开文章查看完整内容。')+'</div>'+(mediaCount?'<small class="post-media-count">含 '+mediaCount+' 个图片或附件</small>':'')+'<div class="post-foot"><button type="button" data-like="'+escapeHTML(p.id)+'">赞</button><button type="button" data-bookmark="'+escapeHTML(p.id)+'">收藏</button><button type="button" data-open-post="'+escapeHTML(p.id)+'">评论 / 阅读 →</button><button type="button" data-share="'+escapeHTML(p.id)+'">分享链接</button></div></div></article>';
+ return '<article class="post post-clickable" data-post-card="'+escapeHTML(p.id)+'"><img class="avatar" src="./assets/ul-mark.svg?v=7" alt="UL"><div class="post-content"><div class="post-meta"><strong>UL’s Blog</strong><small><button type="button" class="text-link" data-open-user="'+escapeHTML(p.author_id)+'">@作者</button> · '+dateText((p.published_at||p.created_at||'').slice(0,10))+'</small></div><div class="post-category">'+escapeHTML(section)+'</div>'+(p.title?'<h3><a class="post-title-link" href="#post-'+escapeHTML(p.id)+'" data-open-post="'+escapeHTML(p.id)+'">'+escapeHTML(p.title)+'</a></h3>':'')+'<div class="post-excerpt">'+escapeHTML(excerpt||'打开文章查看完整内容。')+'</div>'+(mediaCount?'<small class="post-media-count">含 '+mediaCount+' 个图片或附件</small>':'')+'<div class="post-foot"><button type="button" data-like="'+escapeHTML(p.id)+'">赞</button><button type="button" data-bookmark="'+escapeHTML(p.id)+'">收藏</button><button type="button" data-open-post="'+escapeHTML(p.id)+'">评论 / 阅读 →</button><button type="button" data-share="'+escapeHTML(p.id)+'">分享链接</button></div></div></article>';
 }
 
 function pageDescendantSlugs(page){
@@ -538,6 +551,22 @@ function wireAdminUsers(){
  renderAdminUsers();
 }
 function wirePostInteractions(){
+ const commentLogin=$('#comment-login');if(commentLogin)commentLogin.onclick=()=>open('#auth-dialog');
+ const commentForm=$('#post-comment-form');if(commentForm&&currentUser){
+  commentForm.onsubmit=async e=>{e.preventDefault();const body=$('#post-comment-body').value.trim();const postId=decodeURIComponent(location.hash.replace(/^#post-/,''));
+   if(!body||!/^([0-9a-f-]{36})$/i.test(postId))return;
+   const {error}=await db.from('post_comments').insert({post_id:postId,author_id:currentUser.id,body,status:'published'});
+   if(error)return say('评论提交失败：'+error.message);await renderSharedPost(postId);
+  };
+ }
+ document.querySelectorAll('[data-open-user]').forEach(b=>b.onclick=()=>setView('user-'+b.dataset.openUser));
+ document.querySelectorAll('[data-follow-user]').forEach(b=>b.onclick=async()=>{
+  if(!currentUser)return open('#auth-dialog');const target=b.dataset.followUser;if(target===currentUser.id)return;
+  const {data:existing,error}=await db.from('user_follows').select('followed_id').eq('follower_id',currentUser.id).eq('followed_id',target).maybeSingle();if(error)return say(error.message);
+  const result=existing?await db.from('user_follows').delete().eq('follower_id',currentUser.id).eq('followed_id',target):await db.from('user_follows').insert({follower_id:currentUser.id,followed_id:target});
+  if(result.error)return say('关注操作失败：'+result.error.message);await renderSharedProfile(target);
+ });
+ document.querySelectorAll('[data-like]')
  document.querySelectorAll('[data-like]').forEach(b=>b.onclick=async()=>{
   if(!currentUser)return open('#auth-dialog');
   const postId=b.dataset.like;const {data:existing,error}=await db.from('post_reactions').select('post_id').eq('user_id',currentUser.id).eq('post_id',postId).eq('reaction_type','like').maybeSingle();
@@ -563,6 +592,7 @@ async function render(){
  if(!db){timeline.innerHTML=currentView==='home'?homeMarkup():'<div class="empty-state"><h2>此页面暂时无法连接</h2><p>主页仍可浏览；账户、发布和实时数据服务暂不可用。</p></div>';return;}
  if(currentView.startsWith('media-')) await renderSharedMedia(currentView.slice(6));
  else if(currentView.startsWith('post-')) await renderSharedPost(currentView.slice(5));
+ else if(currentView.startsWith('user-')) await renderSharedProfile(currentView.slice(5));
  else if(currentView==='home') timeline.innerHTML=homeMarkup();
  else if(currentView==='downloads') timeline.innerHTML=downloadsMarkup();
  else if(currentView==='messages') timeline.innerHTML=messageCenterMarkup();
@@ -1117,7 +1147,7 @@ async function refreshSession(){
   $('#rail-account .account-copy small').textContent=currentUser?'已登录':'个人数字空间';
  }catch(error){console.warn('Session lookup deferred:',error);}
  finally{sessionRefreshInFlight=false;}
- const hash=decodeURIComponent(location.hash.replace(/^#/,''));if(hash==='profile'){history.replaceState({},document.title,location.pathname+'#home');currentView='home';}else if(hash.startsWith('media-')||hash.startsWith('post-'))currentView=hash;else if(names[hash])currentView=hash;
+ const hash=decodeURIComponent(location.hash.replace(/^#/,''));if(hash==='profile'){history.replaceState({},document.title,location.pathname+'#home');currentView='home';}else if(hash.startsWith('media-')||hash.startsWith('post-')||hash.startsWith('user-'))currentView=hash;else if(names[hash])currentView=hash;
  startSplashAnimation();
  const results=await Promise.allSettled([fetchPosts(),loadSideData()]);
  if(results.some(x=>x.status==='rejected'))console.warn('Some initial data sources were unavailable.');
