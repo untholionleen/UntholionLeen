@@ -176,7 +176,7 @@ function postCard(p){
  const slug=p.section||p.category||'home',section=postSectionName(slug);
  const source=postPlainText(p.content_html||p.body||''),excerpt=source.length>260?source.slice(0,260).trim()+'…':source;
  const mediaCount=(Array.isArray(p.attachments)?p.attachments.length:0)+(p.content_html?.match(/<img\\b/gi)||[]).length;
- return '<article class="post post-clickable" data-post-card="'+escapeHTML(p.id)+'"><img class="avatar" src="./assets/ul-mark.svg?v=7" alt="UL"><div class="post-content"><div class="post-meta"><strong>UL’s Blog</strong><small><button type="button" class="text-link" data-open-user="'+escapeHTML(p.author_id)+'">@作者</button> · '+dateText((p.published_at||p.created_at||'').slice(0,10))+'</small></div><div class="post-category">'+escapeHTML(section)+'</div>'+(p.title?'<h3><a class="post-title-link" href="#post-'+escapeHTML(p.id)+'" data-open-post="'+escapeHTML(p.id)+'">'+escapeHTML(p.title)+'</a></h3>':'')+'<div class="post-excerpt">'+escapeHTML(excerpt||'打开文章查看完整内容。')+'</div>'+(mediaCount?'<small class="post-media-count">含 '+mediaCount+' 个图片或附件</small>':'')+'<div class="post-foot"><button type="button" data-like="'+escapeHTML(p.id)+'">赞</button><button type="button" data-bookmark="'+escapeHTML(p.id)+'">收藏</button><button type="button" data-open-post="'+escapeHTML(p.id)+'">评论 / 阅读 →</button><button type="button" data-share="'+escapeHTML(p.id)+'">分享链接</button></div></div></article>';
+ return '<article class="post post-clickable" data-post-card="'+escapeHTML(p.id)+'"><img class="avatar" src="./assets/ul-mark.svg?v=8" alt="UL"><div class="post-content"><div class="post-meta"><strong>UL’s Blog</strong><small><button type="button" class="text-link" data-open-user="'+escapeHTML(p.author_id)+'">@作者</button> · '+dateText((p.published_at||p.created_at||'').slice(0,10))+'</small></div><div class="post-category">'+escapeHTML(section)+'</div>'+(p.title?'<h3><a class="post-title-link" href="#post-'+escapeHTML(p.id)+'" data-open-post="'+escapeHTML(p.id)+'">'+escapeHTML(p.title)+'</a></h3>':'')+'<div class="post-excerpt">'+escapeHTML(excerpt||'打开文章查看完整内容。')+'</div>'+(mediaCount?'<small class="post-media-count">含 '+mediaCount+' 个图片或附件</small>':'')+'<div class="post-foot"><button type="button" data-like="'+escapeHTML(p.id)+'">赞</button><button type="button" data-bookmark="'+escapeHTML(p.id)+'">收藏</button><button type="button" data-open-post="'+escapeHTML(p.id)+'">评论 / 阅读 →</button><button type="button" data-share="'+escapeHTML(p.id)+'">分享链接</button></div></div></article>';
 }
 
 function pageDescendantSlugs(page){
@@ -974,7 +974,7 @@ function wireBrandManager(){
    siteBrand=next;document.title=siteBrand.name;document.querySelector('meta[name="description"]')?.setAttribute('content',siteBrand.description);
    document.querySelector('meta[property="og:title"]')?.setAttribute('content',siteBrand.name);
    document.querySelector('meta[property="og:description"]')?.setAttribute('content',siteBrand.description);
-   document.querySelectorAll('.brand-mark,.splash-mark,.empty-mark').forEach(img=>img.src=siteBrand.logoUrl||'./assets/ul-mark.svg?v=7');
+   document.querySelectorAll('.brand-mark,.splash-mark,.empty-mark').forEach(img=>img.src=siteBrand.logoUrl||'./assets/ul-mark.svg?v=8');
    document.documentElement.style.setProperty('--splash-scale',String(siteBrand.splashScale));
    document.documentElement.style.setProperty('--splash-duration',siteBrand.splashDuration+'s');
    say('品牌设置已保存');await loadSideData();
