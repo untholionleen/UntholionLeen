@@ -48,6 +48,8 @@ UL’s Blog 是以个人主页为入口的综合数字门户和个人办公工�
 
 ## OA 管理工作台
 
+**LOGO 保护规则：** 当前站点 LOGO 的 SVG 文件、已配置图片地址、图形、颜色与比例均保持原样；品牌管理页只读展示 LOGO，不提供替换或上传入口。
+
 入口：[管理总览](https://untholionleen.github.io/UntholionLeen/admin/index.html#oa)
 
 | 管理模块 | 地址 |
