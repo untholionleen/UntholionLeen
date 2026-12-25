@@ -45,10 +45,10 @@ async function renderSharedPost(id){
  if(error||!data){box.innerHTML='<div class="empty-state"><h2>这篇文章暂时无法访问</h2><p>文章可能已撤回，或当前账户没有查看权限。</p><button type="button" class="pill-outline" data-view="home">返回首页</button></div>';wireButtons();return;}
  const section=data.section||data.category||'home',sectionName=postSectionName(section),isPrivate=data.status!=='published'||data.visibility!=='public',html=renderPostContent(data);
  const {data:comments,error:commentError}=await db.from('post_comments').select('id,author_id,body,created_at').eq('post_id',id).eq('status','published').order('created_at',{ascending:true}).limit(100);
- const commentRows=commentError?'<p class="muted">评论暂时无法读取。</p>':(comments||[]).map(c=>'<article class="comment-row"><b>用户 · '+escapeHTML(c.author_id.slice(0,8))+'</b><p>'+escapeHTML(c.body)+'</p><small>'+dateText((c.created_at||'').slice(0,10))+'</small></article>').join('')||'<p class="muted">还没有评论，欢迎留下第一条讨论。</p>';
+ const commentRows=commentError?'<p class="muted">评论暂时无法读取。</p>':(comments||[]).map(c=>'<article class="comment-row"><b>用户 · '+escapeHTML(c.author_id.slice(0,8))+'</b><p>'+escapeHTML(c.body)+'</p><small>'+dateText((c.created_at||'').slice(0,10))+'</small><div class="comment-actions"><button type="button" data-reply-comment="'+escapeHTML(c.id)+'">回复</button><button type="button" data-report-comment="'+escapeHTML(c.id)+'">举报</button></div><div id="comment-reply-'+escapeHTML(c.id)+'"></div></article>').join('')||'<p class="muted">还没有评论，欢迎留下第一条讨论。</p>';
  const author='<button type="button" class="text-link" data-open-user="'+escapeHTML(data.author_id)+'">查看作者主页</button>';
  const commentForm=currentUser?'<form id="post-comment-form" class="comment-form"><textarea id="post-comment-body" rows="3" maxlength="6000" required placeholder="写下评论或回复…"></textarea><button class="pill-white" type="submit">发表评论</button></form>':'<button type="button" class="pill-outline" id="comment-login">登录后评论</button>';
- box.innerHTML='<header class="feed-header post-detail-header"><button type="button" class="pill-outline" data-view="'+escapeHTML(section)+'">← 返回'+escapeHTML(sectionName)+'</button><p class="post-category">'+escapeHTML(sectionName)+(isPrivate?' · 管理预览':'')+'</p><h1>'+escapeHTML(data.title||'无标题文章')+'</h1><p>Untholion Leen · '+(isPrivate?'尚未公开':'发布于')+' '+dateText((data.published_at||data.created_at||'').slice(0,10))+' · '+author+'</p><button type="button" class="pill-outline" data-share-url="'+escapeHTML(shareEndpoint('post',{id:data.id}))+'" data-share-title="'+escapeHTML(data.title||'UL’s Blog')+'">分享文章</button></header><article class="content-block post-detail-content"><div class="post-body">'+html+'</div></article><section class="content-block post-discussion"><div class="section-heading"><h2>评论与讨论</h2><span class="muted">'+(comments||[]).length+' 条评论</span></div><div id="post-comment-list">'+commentRows+'</div>'+commentForm+'</section>';
+ box.innerHTML='<header class="feed-header post-detail-header"><button type="button" class="pill-outline" data-view="'+escapeHTML(section)+'">← 返回'+escapeHTML(sectionName)+'</button><p class="post-category">'+escapeHTML(sectionName)+(isPrivate?' · 管理预览':'')+'</p><h1>'+escapeHTML(data.title||'无标题文章')+'</h1><p>Untholion Leen · '+(isPrivate?'尚未公开':'发布于')+' '+dateText((data.published_at||data.created_at||'').slice(0,10))+' · '+author+'</p><button type="button" class="pill-outline" data-share-url="'+escapeHTML(shareEndpoint('post',{id:data.id}))+'" data-share-title="'+escapeHTML(data.title||'UL’s Blog')+'">分享文章</button>'+(currentUser&&currentUser.id!==data.author_id?'<button type="button" class="pill-outline" data-report-post="'+escapeHTML(data.id)+'">举报文章</button>':'')+'</header><article class="content-block post-detail-content"><div class="post-body">'+html+'</div></article><section class="content-block post-discussion"><div class="section-heading"><h2>评论与讨论</h2><span class="muted">'+(comments||[]).length+' 条评论</span></div><div id="post-comment-list">'+commentRows+'</div>'+commentForm+'</section>';
  typesetPostMath();wireButtons();
 }
 async function renderSharedProfile(userId){
@@ -56,8 +56,8 @@ async function renderSharedProfile(userId){
  const {data:profile,error}=await db.from('profiles').select('id,display_name,username,bio,avatar_url,created_at').eq('id',userId).maybeSingle();
  if(error||!profile){box.innerHTML='<div class="empty-state"><h2>用户主页暂不可用</h2><button class="pill-outline" data-view="home">返回首页</button></div>';return;}
  const {data:userPosts}=await db.from('posts').select('id,author_id,section,category,title,body,content_html,attachments,created_at,published_at,visibility,status').eq('author_id',userId).eq('visibility','public').eq('status','published').order('published_at',{ascending:false}).limit(50);
- let following=false;if(currentUser&&currentUser.id!==userId){const r=await db.from('user_follows').select('followed_id').eq('follower_id',currentUser.id).eq('followed_id',userId).maybeSingle();following=!!r.data;}
- box.innerHTML='<section class="profile-hero"><span class="eyebrow">USER PROFILE</span><h1>'+escapeHTML(profile.display_name||profile.username||'UL 用户')+'</h1><p>@'+escapeHTML(profile.username||'未设置用户名')+'</p><p>'+escapeHTML(profile.bio||'')+'</p>'+(currentUser&&currentUser.id!==userId?'<button class="pill-white" data-follow-user="'+escapeHTML(userId)+'">'+(following?'取消关注':'关注')+'</button>':'')+'</section><section class="section-intro"><h2>公开动态</h2><p>'+(userPosts||[]).length+' 条公开记录</p></section>'+((userPosts||[]).map(postCard).join('')||'<div class="empty-state">还没有公开动态。</div>');
+ let following=false,blocked=false;if(currentUser&&currentUser.id!==userId){const [followResult,blockResult]=await Promise.all([db.from('user_follows').select('followed_id').eq('follower_id',currentUser.id).eq('followed_id',userId).maybeSingle(),db.from('user_blocks').select('blocked_id').eq('blocker_id',currentUser.id).eq('blocked_id',userId).maybeSingle()]);following=!!followResult.data;blocked=!!blockResult.data;}
+ box.innerHTML='<section class="profile-hero"><span class="eyebrow">USER PROFILE</span><h1>'+escapeHTML(profile.display_name||profile.username||'UL 用户')+'</h1><p>@'+escapeHTML(profile.username||'未设置用户名')+'</p><p>'+escapeHTML(profile.bio||'')+'</p>'+(currentUser&&currentUser.id!==userId?'<div class="profile-safety-actions"><button class="pill-white" data-follow-user="'+escapeHTML(userId)+'">'+(following?'取消关注':'关注')+'</button><button class="pill-outline" data-block-user="'+escapeHTML(userId)+'">'+(blocked?'解除屏蔽':'屏蔽用户')+'</button><button class="pill-outline" data-report-user="'+escapeHTML(userId)+'">举报用户</button></div>':'')+'</section><section class="section-intro"><h2>公开动态</h2><p>'+(userPosts||[]).length+' 条公开记录</p></section>'+((userPosts||[]).map(postCard).join('')||'<div class="empty-state">还没有公开动态。</div>');
  wireButtons();
 }
 
@@ -450,7 +450,7 @@ async function renderAdminCases(){
 }
 function reviewTaskAdminMarkup(){
  const canAssign=['owner','admin','section_manager'].includes(currentRole);
- return '<section class="content-block"><div class="section-heading"><div><span class="eyebrow">REVIEW WORKFLOW</span><h2>审核任务</h2></div><button type="button" class="pill-outline" id="review-refresh">刷新</button></div>'+(canAssign?'<form id="review-task-form" class="social-editor hidden"><input type="hidden" id="review-case-id"><label>事项 UUID<input id="review-case-id-display" readonly placeholder="从事项中心自动带入"></label><label>审核人 UUID<input id="reviewer-id" required placeholder="已授权审核人员的用户 UUID"></label><label>审核说明<textarea id="review-instructions" rows="3" maxlength="3000"></textarea></label><label>截止日期<input id="review-due" type="date"></label><div class="form-actions"><button class="pill-white" type="submit">创建审核任务</button><button type="button" class="pill-outline" id="review-cancel">取消</button></div></form>':'<p class="muted">这里显示分派给您的审核任务。请按任务要求完成审核并填写意见。</p>')+'<div id="review-task-list"><p class="muted">正在读取审核任务…</p></div></section>';
+ return '<section class="content-block"><div class="section-heading"><div><span class="eyebrow">REVIEW WORKFLOW</span><h2>审核任务</h2></div><button type="button" class="pill-outline" id="review-refresh">刷新</button></div>'+(canAssign?'<form id="review-task-form" class="social-editor hidden"><input type="hidden" id="review-case-id"><label>事项 UUID<input id="review-case-id-display" readonly placeholder="从事项中心自动带入"></label><label>审核人 UUID<input id="reviewer-id" required placeholder="已授权审核人员的用户 UUID"></label><label>审核说明<textarea id="review-instructions" rows="3" maxlength="3000"></textarea></label><label>截止日期<input id="review-due" type="date"></label><div class="form-actions"><button class="pill-white" type="submit">创建审核任务</button><button type="button" class="pill-outline" id="review-cancel">取消</button></div></form>':'<p class="muted">这里显示分派给您的审核任务。请按任务要求完成审核并填写意见。</p>')+'<div id="review-task-list"><p class="muted">正在读取审核任务…</p></div></section><section class="content-block"><div class="section-heading"><div><span class="eyebrow">TRUST & SAFETY</span><h2>内容举报与安全处置</h2></div><button type="button" class="pill-outline" id="reports-refresh">刷新举报</button></div><div id="content-report-list"><p class="muted">正在读取举报…</p></div></section>';
 }
 async function renderReviewTasks(){
  const box=$('#review-task-list');if(!box||!db)return;
@@ -618,6 +618,19 @@ function wireAdminCases(){
  $('#admin-cases-refresh')?.addEventListener('click',renderAdminCases);
  renderAdminCases();
 }
+async function renderContentReports(){
+ const box=$('#content-report-list');if(!box||!db)return;
+ box.innerHTML='<p class="muted">正在读取举报…</p>';
+ const {data,error}=await db.from('content_reports').select('id,reporter_id,target_type,target_id,reason,details,status,assigned_to,resolution_note,created_at').order('created_at',{ascending:false}).limit(100);
+ if(error){box.innerHTML='<p class="error-text">举报读取失败：'+escapeHTML(error.message)+'</p>';return;}
+ const canModerate=['owner','admin','reviewer'].includes(currentRole);
+ box.innerHTML=(data||[]).map(r=>'<article class="report-admin-row"><div><b>'+escapeHTML(r.target_type)+' · '+escapeHTML(r.reason)+'</b><small>举报人 '+escapeHTML(r.reporter_id.slice(0,8))+' · 目标 '+escapeHTML(r.target_id.slice(0,8))+' · '+escapeHTML(new Date(r.created_at).toLocaleString())+'</small><p>'+escapeHTML(r.details||'无补充说明')+'</p></div>'+(canModerate?'<div class="report-admin-controls"><select data-report-status="'+escapeHTML(r.id)+'">'+['pending','reviewing','actioned','dismissed','closed'].map(x=>'<option value="'+x+'" '+(x===r.status?'selected':'')+'>'+x+'</option>').join('')+'</select><textarea data-report-note="'+escapeHTML(r.id)+'" rows="2" maxlength="3000" placeholder="处理意见">'+escapeHTML(r.resolution_note||'')+'</textarea><button type="button" data-report-save="'+escapeHTML(r.id)+'">保存处理结果</button></div>':'<span class="report-status">'+escapeHTML(r.status)+'</span>')+'</article>').join('')||'<p class="muted">暂无举报记录。</p>';
+ box.querySelectorAll('[data-report-save]').forEach(b=>b.onclick=async()=>{
+  const id=b.dataset.reportSave,status=box.querySelector('[data-report-status="'+id+'"]').value,resolution_note=box.querySelector('[data-report-note="'+id+'"]').value.trim();
+  const {error}=await db.from('content_reports').update({status,resolution_note,assigned_to:currentUser.id}).eq('id',id);
+  if(error)return say('举报处理失败：'+error.message);say('举报处理状态已保存');await renderContentReports();
+ });
+}
 function wireAdminReviews(){
  if(!$('#review-task-list')||!db)return;
  $('#review-refresh')?.addEventListener('click',renderReviewTasks);
@@ -630,17 +643,25 @@ function wireAdminReviews(){
    if(error)return say('创建审核任务失败：'+error.message);form.classList.add('hidden');say('审核任务已分派');await renderReviewTasks();
   };
  }
- renderReviewTasks();
+ renderReviewTasks();$('#reports-refresh')?.addEventListener('click',renderContentReports);renderContentReports();
 }
 function wireAdminUsers(){
  if(!$('#admin-users-list')||!db)return;
  $('#oa-invite')?.addEventListener('click',()=>open('#invite-dialog'));
  renderAdminUsers();
 }
+async function submitContentReport(targetType,targetId){
+ if(!currentUser)return open('#auth-dialog');
+ const reason=window.prompt('请简要填写举报原因（必填，2–120 字）');if(!reason||reason.trim().length<2)return;
+ const details=window.prompt('补充说明（选填，最多 3000 字）')||'';
+ const {error}=await db.from('content_reports').insert({reporter_id:currentUser.id,target_type:targetType,target_id:targetId,reason:reason.trim().slice(0,120),details:details.trim().slice(0,3000),status:'pending'});
+ if(error)return say(error.code==='23505'?'该内容已有一条待处理举报。':'举报提交失败：'+error.message);
+ say('举报已提交，平台审核人员会按流程处理。');
+}
 function wirePostInteractions(){
  const commentLogin=$('#comment-login');if(commentLogin)commentLogin.onclick=()=>open('#auth-dialog');
  const commentForm=$('#post-comment-form');if(commentForm&&currentUser){
-  commentForm.onsubmit=async e=>{e.preventDefault();const body=$('#post-comment-body').value.trim();const postId=decodeURIComponent(location.hash.replace(/^#post-/,''));
+  commentForm.onsubmit=async e=>{e.preventDefault();const body=$('#post-comment-body').value.trim(),postId=decodeURIComponent(location.hash.replace(/^#post-/,''));
    if(!body||!/^([0-9a-f-]{36})$/i.test(postId))return;
    const {error}=await db.from('post_comments').insert({post_id:postId,author_id:currentUser.id,body,status:'published'});
    if(error)return say('评论提交失败：'+error.message);await renderSharedPost(postId);
@@ -653,7 +674,24 @@ function wirePostInteractions(){
   const result=existing?await db.from('user_follows').delete().eq('follower_id',currentUser.id).eq('followed_id',target):await db.from('user_follows').insert({follower_id:currentUser.id,followed_id:target});
   if(result.error)return say('关注操作失败：'+result.error.message);await renderSharedProfile(target);
  });
- document.querySelectorAll('[data-like]')
+ document.querySelectorAll('[data-block-user]').forEach(b=>b.onclick=async()=>{
+  if(!currentUser)return open('#auth-dialog');const target=b.dataset.blockUser;
+  const {data:existing,error}=await db.from('user_blocks').select('blocked_id').eq('blocker_id',currentUser.id).eq('blocked_id',target).maybeSingle();if(error)return say(error.message);
+  if(!existing&&!confirm('屏蔽此用户？系统将解除双方关注关系，并阻止新的私信、关注与互动。'))return;
+  const result=existing?await db.from('user_blocks').delete().eq('blocker_id',currentUser.id).eq('blocked_id',target):await db.from('user_blocks').insert({blocker_id:currentUser.id,blocked_id:target});
+  if(result.error)return say('屏蔽设置失败：'+result.error.message);say(existing?'已解除屏蔽':'已屏蔽该用户');await renderSharedProfile(target);
+ });
+ document.querySelectorAll('[data-report-user]').forEach(b=>b.onclick=()=>submitContentReport('user',b.dataset.reportUser));
+ document.querySelectorAll('[data-report-post]').forEach(b=>b.onclick=()=>submitContentReport('post',b.dataset.reportPost));
+ document.querySelectorAll('[data-report-comment]').forEach(b=>b.onclick=()=>submitContentReport('comment',b.dataset.reportComment));
+ document.querySelectorAll('[data-reply-comment]').forEach(b=>b.onclick=()=>{
+  if(!currentUser)return open('#auth-dialog');const id=b.dataset.replyComment,host=$('#comment-reply-'+id);if(!host)return;
+  host.innerHTML='<form class="comment-form" data-reply-form="'+escapeHTML(id)+'"><textarea rows="2" maxlength="3000" required placeholder="写下回复…"></textarea><button type="submit" class="pill-outline">发送回复</button></form>';
+  const form=host.querySelector('form');form.onsubmit=async e=>{e.preventDefault();const body=form.querySelector('textarea').value.trim();if(!body)return;const postId=decodeURIComponent(location.hash.replace(/^#post-/,''));
+   const {error}=await db.from('post_comments').insert({post_id:postId,parent_id:id,author_id:currentUser.id,body,status:'published'});
+   if(error)return say('回复失败：'+error.message);await renderSharedPost(postId);
+  };
+ });
  document.querySelectorAll('[data-like]').forEach(b=>b.onclick=async()=>{
   if(!currentUser)return open('#auth-dialog');
   const postId=b.dataset.like;const {data:existing,error}=await db.from('post_reactions').select('post_id').eq('user_id',currentUser.id).eq('post_id',postId).eq('reaction_type','like').maybeSingle();
@@ -669,6 +707,7 @@ function wirePostInteractions(){
   if(result.error)return say('操作失败：'+result.error.message);b.textContent=existing?'收藏':'已收藏';
  });
 }
+
 function wireNotifications(){
  const box=$('#notification-list');if(!box||!db||!currentUser)return;
  (async()=>{const {data,error}=await db.from('notifications').select('id,notification_type,title,body,href,read_at,created_at').order('created_at',{ascending:false}).limit(100);if(error){box.innerHTML='<p class="error-text">'+escapeHTML(error.message)+'</p>';return;}box.innerHTML=(data||[]).map(n=>'<article class="notification-row '+(n.read_at?'read':'unread')+'"><div><b>'+escapeHTML(n.title)+'</b><p>'+escapeHTML(n.body)+'</p><small>'+dateText((n.created_at||'').slice(0,10))+'</small><button type="button" class="notification-open" data-notification-href="'+escapeHTML(n.href||'#notifications')+'" data-notification-id="'+n.id+'">查看</button></div><button type="button" data-notification-read="'+n.id+'" '+(n.read_at?'disabled':'')+'>标为已读</button></article>').join('')||'<p class="muted">暂无通知。</p>';box.querySelectorAll('[data-notification-read]').forEach(b=>b.onclick=async()=>{const {error}=await db.from('notifications').update({read_at:new Date().toISOString()}).eq('id',b.dataset.notificationRead);if(error)return say(error.message);wireNotifications();});box.querySelectorAll('[data-notification-href]').forEach(b=>b.onclick=async()=>{if(b.dataset.notificationId)await db.from('notifications').update({read_at:new Date().toISOString()}).eq('id',b.dataset.notificationId);const target=(b.dataset.notificationHref||'#notifications').replace(/^#/,'');if(target) setView(target);});})();
