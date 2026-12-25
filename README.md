@@ -185,3 +185,55 @@ Project URL：`https://wzpysyebbhordwkfwmaw.supabase.co`
 - 页面树：按一级栏目分组，支持检索，父级选择限制在一级/二级。
 - 外部链接与资源：内容链接接受 HTTP/HTTPS；HTTPS 页面中的 HTTP 媒体可能受浏览器混合内容策略限制。
 - 变更评审：GitHub Pull Request #2，需通过检查后再合并。
+
+
+## 独立管理后台（2026-12-25）
+
+管理后台现在采用独立静态页面入口，共用认证、数据访问与组件：
+
+| 管理页面 | URL |
+| --- | --- |
+| 总览 | `/admin/index.html#oa` |
+| 首页管理 | `/admin/homepage.html#oa` |
+| 网站结构与分页 | `/admin/pages.html#oa` |
+| 文章与内容 | `/admin/content.html#oa` |
+| 媒体与文件 | `/admin/media.html#oa` |
+| 账户与成员 | `/admin/accounts.html#oa` |
+| 系统与安全 | `/admin/system.html#oa` |
+
+所有管理页面共用主站的 Supabase 会话；入口可直接访问，但页面内容仍需有效登录，且用户角色必须为 `owner` 或 `admin`。隐藏导航不构成安全边界，最终权限由数据库 RLS 决定。
+
+### 页面结构管理
+
+父级选择器按一级栏目分组，展示一级与其下的二级栏目；可通过检索框过滤名称。新建/编辑页面可选择顶级栏目或二级目录，页面列表仍支持按标题、路径和简介检索、分页及回收站恢复。
+
+### 编辑器：本地 + 云端草稿
+
+页面编辑器输入时先同步写入浏览器本地 `localStorage`，随后延迟约 1.2 秒尝试同步到 Supabase 的 `public.site_editor_drafts` 表。
+
+- 草稿键按用户和页面区分。
+- 云端表启用 RLS，登录用户只能读取、写入和删除自己的草稿。
+- 打开页面编辑器时，会比较本机与云端更新时间，并询问是否恢复较新的草稿。
+- 切换站点页面、切换浏览器标签或关闭页面前，会触发即时本地暂存与云端同步尝试。
+- 正式保存页面后，对应本地与云端草稿会清理。
+- 如果网络中断，本机草稿仍可恢复；云端同步状态会明确显示为未完成。
+
+此机制降低意外丢失风险，但并不保证浏览器崩溃、设备损坏或清除网站数据后仍可恢复本机副本。
+
+SQL 参考文件：[`supabase/sql/site_editor_drafts.sql`](supabase/sql/site_editor_drafts.sql)。
+
+### HTTP / HTTPS 外部内容
+
+页面链接、资源卡片、图片组和富文本链接支持 `http://` 与 `https://` 地址。打开外部链接时使用新窗口和 `noopener noreferrer`。
+
+**安全限制：** 本站 GitHub Pages 使用 HTTPS。现代浏览器可能阻止 HTTPS 页面直接加载 HTTP 图片、音频、视频或 iframe（混合内容）。因此，HTTP 文档建议作为外部链接或下载项，而不是保证在本站内嵌预览。HTTP 本身不提供传输加密，不建议用于登录、私人资料、支付或其他敏感流程。
+
+### 自动化检查
+
+GitHub Actions 的 `validate.yml` 在功能分支推送和针对 `main` 的 Pull Request 中运行：
+
+- `node --check assets/site.js`
+- `node scripts/smoke-check.mjs`
+- 检查七个独立管理页面是否存在。
+
+这些是静态与结构检查，不代替真实浏览器的登录、编辑、上传、邮件和移动端验收。
