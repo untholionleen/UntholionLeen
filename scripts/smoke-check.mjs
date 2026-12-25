@@ -1,0 +1,55 @@
+import assert from 'node:assert/strict';
+import { readFileSync, existsSync } from 'node:fs';
+
+const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
+const required = [
+  'index.html',
+  'admin/index.html',
+  'admin/homepage.html',
+  'admin/pages.html',
+  'admin/content.html',
+  'admin/media.html',
+  'admin/accounts.html',
+  'admin/system.html',
+  'admin.html',
+  'assets/site.js',
+  'assets/site.css',
+  'supabase/sql/site_editor_drafts.sql',
+];
+for (const path of required) {
+  assert.ok(existsSync(new URL('../' + path, import.meta.url)), `missing required file: ${path}`);
+}
+
+const app = read('../assets/site.js');
+assert.ok(app.includes('renderAdminPageMarkup'), 'admin routes renderer missing');
+assert.ok(app.includes('function persistPageDraftLocal'), 'local page draft persistence missing');
+assert.ok(app.includes('function persistPageDraftCloud'), 'cloud page draft persistence missing');
+assert.ok(app.includes("site_editor_drafts"), 'Supabase editor draft table binding missing');
+assert.ok(app.includes('await restorePageDraft()'), 'editor recovery hook missing');
+assert.ok(app.includes("location.href='./admin/index.html#oa'"), 'main site does not link to standalone admin');
+assert.ok(app.includes('https?:\\/\\/'), 'HTTP/HTTPS URL validation not found');
+
+const routePages = {
+  'admin/index.html': 'dashboard',
+  'admin/homepage.html': 'homepage',
+  'admin/pages.html': 'pages',
+  'admin/content.html': 'content',
+  'admin/media.html': 'media',
+  'admin/accounts.html': 'accounts',
+  'admin/system.html': 'system',
+};
+for (const [path, route] of Object.entries(routePages)) {
+  const html = read('../' + path);
+  assert.ok(html.includes('<base href="../">'), `${path}: missing root asset base`);
+  assert.ok(html.includes(`data-admin-page="${route}"`), `${path}: incorrect route identity`);
+  assert.ok(html.includes('site.js?v=18'), `${path}: stale JS cache token`);
+  assert.ok(html.includes('site.css?v=18'), `${path}: stale CSS cache token`);
+}
+const schema = read('../supabase/sql/site_editor_drafts.sql');
+assert.ok(schema.includes('enable row level security'), 'RLS not enabled in schema reference');
+assert.ok(schema.includes('drafts_select_own'), 'private read policy missing');
+assert.ok(schema.includes('drafts_insert_own'), 'private insert policy missing');
+assert.ok(schema.includes('drafts_update_own'), 'private update policy missing');
+assert.ok(schema.includes('drafts_delete_own'), 'private delete policy missing');
+
+console.log('UL Blog smoke checks passed: files, admin routes, asset versions, HTTP(S) support, local/cloud drafts and RLS schema.');
