@@ -478,7 +478,7 @@ async function editPage(id){
  $('#page-url').value=p.external_url||'';$('#page-cover').value=p.cover_url||'';$('#page-icon').value=p.icon_url||'';$('#page-order')?.remove();
  $('#page-nav').checked=!!p.show_in_nav;$('#page-public').checked=!!p.is_public;
  pageEditorBlocks=Array.isArray(p.blocks)?JSON.parse(JSON.stringify(p.blocks)):[];
- $('#page-blocks-host').innerHTML=pageBlockEditorMarkup();form.classList.remove('hidden');form.scrollIntoView({behavior:'smooth',block:'start'});wirePageBlockEditor();restorePageDraft();
+ $('#page-blocks-host').innerHTML=pageBlockEditorMarkup();form.classList.remove('hidden');form.scrollIntoView({behavior:'smooth',block:'start'});wirePageBlockEditor();await restorePageDraft();
 }
 function readPageBlocks(){
  return [...document.querySelectorAll('[data-block-row]')].map(row=>{
@@ -521,7 +521,7 @@ function wirePageBlockEditor(){
  };
 }
 
-let pageDraftTimer=null,pageDraftLatest=null,pageDraftCloudBusy=false;
+let pageDraftTimer=null,pageDraftLatest=null,pageDraftCloudBusy=false,pageDraftCloudPromise=Promise.resolve();
 function pageDraftKey(){return 'site-page:'+($('#page-id')?.value||'new');}
 function pageDraftLocalKey(key){return 'ulblog:'+String(currentUser?.id||'guest')+':'+key;}
 function readPageDraftSnapshot(){
@@ -552,12 +552,12 @@ async function persistPageDraftCloud(snapshot){
 function schedulePageDraftSave(){
  const form=$('#page-form');if(!form||form.classList.contains('hidden'))return;
  const snapshot=readPageDraftSnapshot();pageDraftLatest=snapshot;persistPageDraftLocal(snapshot);
- clearTimeout(pageDraftTimer);pageDraftTimer=setTimeout(()=>persistPageDraftCloud(pageDraftLatest),1200);
+ clearTimeout(pageDraftTimer);pageDraftTimer=setTimeout(()=>{pageDraftCloudPromise=persistPageDraftCloud(pageDraftLatest);},1200);
 }
 function flushPageDraft(){
  const form=$('#page-form');if(!form||form.classList.contains('hidden'))return;
  const snapshot=readPageDraftSnapshot();pageDraftLatest=snapshot;persistPageDraftLocal(snapshot);clearTimeout(pageDraftTimer);
- persistPageDraftCloud(snapshot);
+ pageDraftCloudPromise=persistPageDraftCloud(snapshot);
 }
 window.__ulBlogFlushPageDraft=flushPageDraft;
 async function restorePageDraft(){
@@ -578,14 +578,13 @@ async function restorePageDraft(){
 }
 async function clearPageDraft(key){
  const draftKey=key||pageDraftKey();try{localStorage.removeItem(pageDraftLocalKey(draftKey));}catch{}
- clearTimeout(pageDraftTimer);pageDraftLatest=null;
+ clearTimeout(pageDraftTimer);pageDraftLatest=null;try{await pageDraftCloudPromise;}catch{}
  if(db&&currentUser){const {error}=await db.from('site_editor_drafts').delete().eq('user_id',currentUser.id).eq('draft_key',draftKey);if(error)console.warn('Cloud draft cleanup failed:',error);}
 }
 function wirePageDraftPersistence(){
  const form=$('#page-form');if(!form||form.dataset.draftWired==='yes')return;form.dataset.draftWired='yes';
  form.addEventListener('input',schedulePageDraftSave);form.addEventListener('change',schedulePageDraftSave);
- document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')flushPageDraft();});
- window.addEventListener('pagehide',flushPageDraft);
+ if(!window.__ulBlogDraftLifecycleWired){window.__ulBlogDraftLifecycleWired=true;document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')flushPageDraft();});window.addEventListener('pagehide',flushPageDraft);}
 }
 function wireSitePageManager(){
  const form=$('#page-form');if(!form)return;
