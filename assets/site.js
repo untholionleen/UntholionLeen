@@ -630,7 +630,7 @@ function wireSitePageManager(){
    const result=id?await db.from('site_pages').update(value).eq('id',id).select('id').single():await db.from('site_pages').insert({...value,created_by:currentUser.id}).select('id').single();
    if(result.error)throw result.error;if(!result.data)throw new Error('数据库没有返回页面保存结果');
    say(isPublic?'页面已发布并同步到网站':'页面草稿已保存');
-   form.classList.add('hidden');await loadSideData();renderPageAdminList();await render();
+   await clearPageDraft(id?'site-page:'+id:'site-page:new');form.classList.add('hidden');await loadSideData();renderPageAdminList();await render();
   }catch(error){say('保存失败：'+error.message);}
  };
  renderPageAdminList();
