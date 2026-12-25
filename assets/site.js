@@ -307,7 +307,10 @@ const adminPages={
  content:{title:'文章与内容',subtitle:'文章撰写、富文本、附件、草稿、发布与撤回。'},
  media:{title:'媒体与文件',subtitle:'图片、视频、音频、文档及分享资源管理。'},
  accounts:{title:'账户与成员',subtitle:'邀请成员、账户安全与登录保护。'},
- cases:{title:'事项办理中心',subtitle:'服务申请、受理分派、办理进度与事项归档。'},\n reviews:{title:'审核与复核',subtitle:'审核任务、补正、通过、退回和办理意见。'},\n messages:{title:'站内沟通',subtitle:'会话、群组、频道和消息记录。'},\n system:{title:'系统与安全',subtitle:'系统状态、数据保护、备份说明与安全边界。'}
+ cases:{title:'事项办理中心',subtitle:'服务申请、受理分派、办理进度与事项归档。'},
+ reviews:{title:'审核与复核',subtitle:'审核任务、补正、通过、退回和办理意见。'},
+ messages:{title:'站内沟通',subtitle:'会话、群组、频道和消息记录。'},
+ system:{title:'系统与安全',subtitle:'系统状态、数据保护、备份说明与安全边界。'}
 };
 function adminNavMarkup(active){return Object.entries(adminPages).map(([key,item])=>'<a class="admin-nav-link '+(key===active?'active':'')+'" href="./admin/'+adminPageFile(key)+'.html#oa"><b>'+escapeHTML(item.title)+'</b><small>'+escapeHTML(item.subtitle)+'</small></a>').join('');}
 function renderAdminDashboardMarkup(){
