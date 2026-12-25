@@ -244,7 +244,7 @@ function homeMarkup(){
   return '<article class="countdown-card"><small>'+escapeHTML(d.title)+'</small><strong>'+Math.max(0,n)+'</strong><span>天</span><p>'+escapeHTML(d.description||dateText(d.event_date))+'</p></article>';
  }).join('');
  const awards=publicAwards.filter(a=>a.is_public!==false).slice(0,6).map(a=>
-  '<article class="award-card">'+(a.image_path&&/^https:\/\//i.test(a.image_path)?'<div class="award-image-guard" aria-label="证书图片受保护展示"><img src="'+escapeHTML(a.image_path)+'" alt="'+escapeHTML(a.title)+'" draggable="false" loading="lazy"><span class="award-watermark" aria-hidden="true">UL’s Blog · Untholion Leen</span></div>':'')+
+  '<article class="award-card">'+(a.image_path&&/^https?:\/\//i.test(a.image_path)?'<div class="award-image-guard" aria-label="证书图片受保护展示"><img src="'+escapeHTML(a.image_path)+'" alt="'+escapeHTML(a.title)+'" draggable="false" loading="lazy"><span class="award-watermark" aria-hidden="true">UL’s Blog · Untholion Leen</span></div>':'')+
   '<b>'+escapeHTML(a.title)+'</b><small>'+escapeHTML(a.issuer||'')+(a.awarded_on?' · '+dateText(a.awarded_on):'')+'</small>'+(a.description?'<p>'+escapeHTML(a.description)+'</p>':'')+'</article>'
  ).join('');
  const sections=[['教育','课程学习、科研训练与竞赛规划','education'],['文化','潮汕文化、阅读与创作','culture'],['综合事务','个人发展、项目与综合服务','affairs'],['下载中心','办公软件、科研工具与授权资源','downloads'],['图书馆','文献、知识数据库与个人资料','library']];
