@@ -189,6 +189,25 @@ Project URL：`https://wzpysyebbhordwkfwmaw.supabase.co`
 
 ## 独立管理后台（2026-12-25）
 
+
+管理后台采用独立静态页面地址；每一项主要管理功能均有自己的入口：
+
+| 功能 | URL |
+| --- | --- |
+| 管理总览 | `/admin/index.html#oa` |
+| 首页管理入口 | `/admin/homepage.html#oa` |
+| 个人资料 | `/admin/profile.html#oa` |
+| 首页图片 | `/admin/homepage-media.html#oa` |
+| 日历与倒计时 | `/admin/dates.html#oa` |
+| 荣誉与证书 | `/admin/awards.html#oa` |
+| 社交账号 | `/admin/social.html#oa` |
+| 品牌设置 | `/admin/brand.html#oa` |
+| 网站结构与分页 | `/admin/pages.html#oa` |
+| 文章与内容 | `/admin/content.html#oa` |
+| 媒体与文件 | `/admin/media.html#oa` |
+| 账户与成员 | `/admin/accounts.html#oa` |
+| 系统与安全 | `/admin/system.html#oa` |
+
 管理后台现在采用独立静态页面入口，共用认证、数据访问与组件：
 
 | 管理页面 | URL |
