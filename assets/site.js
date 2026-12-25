@@ -489,7 +489,7 @@ function pageAdminMarkup(){
    <label>外部链接（HTTP/HTTPS）<input id="page-url" type="url" placeholder="https://"></label>
    <label>封面图地址（HTTP/HTTPS，可选）<input id="page-cover" type="url" placeholder="上传后粘贴媒体库链接"></label>
    <label>或上传封面图<input id="page-cover-file" type="file" accept="image/jpeg,image/png,image/webp,image/gif"></label>
-   <div class="form-note">页面内容使用下方区块搭建器。不执行自定义 HTML/JavaScript，避免内容注入。</div><p id="page-draft-status" class="form-note" aria-live="polite">编辑时自动保存到本机，并同步到 Supabase 私有草稿区。</p>
+   <div class="form-note">页面内容使用下方区块搭建器。不执行自定义 HTML/JavaScript，避免内容注入。</div><p class="form-note http-resource-note">安全提示：HTTP 资源不加密；在本站 HTTPS 页面内嵌加载时，浏览器可能按混合内容规则阻止。敏感信息请只使用 HTTPS。</p><p id="page-draft-status" class="form-note" aria-live="polite">编辑时自动保存到本机，并同步到 Supabase 私有草稿区。</p>
    <div id="page-blocks-host">${pageBlockEditorMarkup()}</div>
    <div class="form-actions"><label class="inline-check"><input id="page-nav" type="checkbox" checked> 显示在主导航</label><label class="inline-check"><input id="page-public" type="checkbox"> 保存并公开发布</label></div>
    <div class="form-actions"><button class="pill-white" type="submit">保存页面</button><button class="pill-outline" type="button" id="page-cancel">取消</button></div>
@@ -694,6 +694,8 @@ function wireBrandManager(){
   try{
    const next={...siteBrand,name:$('#brand-name').value.trim()||'UL’s Blog',description:$('#brand-description').value.trim(),logoUrl:$('#brand-logo-url').value.trim(),splashScale:Number($('#brand-splash-scale').value)||2,splashDuration:Number($('#brand-splash-duration').value)||2};
    const file=$('#brand-logo-file').files?.[0];
+   if(next.logoUrl&&!/^https?:\/\//i.test(next.logoUrl))throw new Error('Logo 地址必须使用 HTTP 或 HTTPS');
+   if(next.logoUrl.startsWith('http:')&&!warnIfHttpUrl(next.logoUrl,'Logo 图片'))return;
    if(file){
     if(!['image/png','image/jpeg','image/webp'].includes(file.type)||file.size>2*1024*1024)throw new Error('Logo 仅支持 PNG/JPG/WebP，最大 2 MB');
     const ext=file.type.split('/')[1].replace('jpeg','jpg'),path=currentUser.id+'/brand/logo-'+Date.now()+'.'+ext;
