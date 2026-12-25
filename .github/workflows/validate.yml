@@ -14,8 +14,10 @@ jobs:
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
-      - name: Validate browser JavaScript syntax
-        run: node --check assets/site.js
+      - name: Validate browser JavaScript and service worker syntax
+        run: |
+          node --check assets/site.js
+          node --check service-worker.js
       - name: Run static smoke tests
         run: node scripts/smoke-check.mjs
       - name: Confirm Pages routes exist
@@ -34,3 +36,9 @@ jobs:
           test -s admin/media.html
           test -s admin/accounts.html
           test -s admin/system.html
+          test -s admin/cases.html
+          test -s admin/reviews.html
+          test -s admin/messages.html
+          test -s manifest.webmanifest
+          test -s service-worker.js
+          test -s assets/app-icon.svg
