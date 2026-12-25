@@ -506,3 +506,17 @@ body[data-admin-portal="true"] .user-admin-row small{color:#64788c}
 .chat-attachment{display:inline-flex;max-width:100%;padding:7px 10px;border:1px solid #3a4650;border-radius:8px;color:#aad6f6;background:#0a1822;font-size:12px;overflow-wrap:anywhere}
 .chat-thread-pane #message-thread{scroll-behavior:smooth}
 .case-request-panel{margin-bottom:14px}
+
+/* Administrative audit and revision history */
+.audit-log-row,.page-revision-row{padding:14px 0;border-bottom:1px solid var(--oa-border,#dce5ed);color:#20384d}
+.audit-log-head,.page-revision-row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.audit-log-head b,.page-revision-row b{font-size:13px;color:#173d5b}
+.audit-log-head time,.audit-log-row p,.audit-log-row small,.page-revision-row small{color:#657b8f;font-size:12px}
+.audit-log-row p{margin:6px 0}
+.audit-log-row small{display:block;overflow-wrap:anywhere;line-height:1.6}
+.page-revision-row{padding:12px;border:1px solid var(--oa-border,#dce5ed);border-radius:10px;margin:8px 0;background:#fff}
+.page-revision-row>div{display:flex;flex-direction:column;gap:4px}
+.page-revision-dialog{width:min(760px,calc(100vw - 28px));max-height:80vh;overflow:auto;border:1px solid var(--oa-border,#dce5ed);border-radius:16px;padding:22px;background:#fff;color:#20384d;box-shadow:0 24px 80px rgba(12,35,56,.24)}
+.page-revision-dialog::backdrop{background:rgba(12,25,38,.55)}
+.user-admin-row small{display:block}
+.user-admin-row [data-account-toggle]{white-space:nowrap}
