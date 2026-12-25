@@ -7,14 +7,22 @@
   "start_url": "/UntholionLeen/",
   "scope": "/UntholionLeen/",
   "display": "standalone",
-  "display_override": ["standalone", "minimal-ui", "browser"],
+  "display_override": [
+    "standalone",
+    "minimal-ui",
+    "browser"
+  ],
   "orientation": "any",
   "background_color": "#000000",
   "theme_color": "#000000",
-  "categories": ["education", "productivity", "social"],
+  "categories": [
+    "education",
+    "productivity",
+    "social"
+  ],
   "icons": [
     {
-      "src": "/UntholionLeen/assets/app-icon.svg",
+      "src": "./assets/ul-mark.svg",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any maskable"
