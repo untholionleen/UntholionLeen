@@ -415,7 +415,7 @@ function pageBlockRowMarkup(block,index){
 }
 function pageBlockEditorMarkup(){return '<div id="page-block-editor" class="page-block-editor">'+pageEditorBlocks.map((block,i)=>pageBlockRowMarkup(block,i+1)).join('')+'</div><div class="page-block-add-row"><select id="page-block-new-type"><option value="text">正文段落</option><option value="heading">标题</option><option value="quote">引用</option><option value="image">单张图片</option><option value="gallery">图片组</option><option value="video">视频</option><option value="audio">音频</option><option value="link">文字链接</option><option value="button">按钮链接</option><option value="card">资源卡片</option><option value="download">下载文件</option><option value="divider">分隔线</option></select><button type="button" class="pill-outline" id="page-block-add">添加内容区块</button></div>';}
 function pageAdminMarkup(){
- const parentOptions=sitePages.filter(p=>!p.deleted_at).map(p=>'<option value="'+p.id+'">'+escapeHTML(p.title)+' /'+escapeHTML(p.slug)+'</option>').join('');
+ const roots=sitePages.filter(p=>!p.deleted_at&&!p.parent_id),parentOptions=roots.map(root=>'<optgroup label="'+escapeHTML(root.title)+'"><option value="'+root.id+'">'+escapeHTML(root.title)+'（一级）</option>'+sitePages.filter(p=>p.parent_id===root.id&&!p.deleted_at).map(p=>'<option value="'+p.id+'">'+escapeHTML(p.title)+'（二级）</option>').join('')+'</optgroup>').join('')+sitePages.filter(p=>!p.deleted_at&&!p.parent_id).length?'':'<option value="">尚无可选父级</option>';
  return `<div class="page-manager-shell">
   <div class="page-manager-toolbar">
    <input id="page-search" type="search" placeholder="搜索标题、路径或简介">
@@ -428,7 +428,7 @@ function pageAdminMarkup(){
    <input type="hidden" id="page-id">
    <label>页面标题<input id="page-title-input" maxlength="120" required></label>
    <label>系统自动编号<input id="page-slug" pattern="[a-z0-9][a-z0-9-]{1,79}" maxlength="80" required readonly></label><p class="form-note">编号按父级栏目自动生成；编辑已有页面时保留原编号，避免旧链接失效。</p>
-   <label>父级页面<select id="page-parent"><option value="">顶级栏目</option>${parentOptions}</select></label>
+   <label>父级页面检索<input id="page-parent-search" type="search" placeholder="搜索一级、二级栏目名称或路径"></label><label>父级页面<select id="page-parent"><option value="">顶级栏目（无父级）</option>${parentOptions}</select></label><p class="form-note">按一级栏目分组，最多选择到二级栏目；可先检索，再选择目标目录。</p>
    <label>页面类型<select id="page-type"><option value="collection">栏目 / 目录页</option><option value="page">内容页</option><option value="link">外部链接直达页</option></select></label>
    <label>页面简介<input id="page-summary" maxlength="500"></label><label>导航图标 HTTPS 地址（可选）<input id="page-icon" type="url" placeholder="可以留空，系统会使用栏目首字"></label><label>或上传导航图标<input id="page-icon-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif"></label>
    <label>外部链接（HTTPS）<input id="page-url" type="url" placeholder="https://"></label>
@@ -492,13 +492,22 @@ function wirePageBlockEditor(){
   wirePageBlockEditor();
  };
 }
+function wirePageDraftPersistence(){
+ const form=$('#page-form');if(!form||form.dataset.draftWired==='yes')return;form.dataset.draftWired='yes';
+ const key='ulblog-page-editor-draft';
+ const capture=()=>{if(form.classList.contains('hidden'))return;const fields={};form.querySelectorAll('input:not([type=file]),textarea,select').forEach(el=>{if(el.id)fields[el.id]=el.type==='checkbox'?el.checked:el.value;});const blocks=readPageBlocks();try{localStorage.setItem(key,JSON.stringify({savedAt:new Date().toISOString(),fields,blocks}));}catch{}};
+ form.addEventListener('input',capture);form.addEventListener('change',capture);
+ try{const saved=JSON.parse(localStorage.getItem(key)||'null');if(saved&&saved.fields&&confirm('检测到未完成的页面编辑草稿（'+new Date(saved.savedAt).toLocaleString()+'）。是否恢复？')){Object.entries(saved.fields).forEach(([id,value])=>{const el=$('#'+id);if(el){if(el.type==='checkbox')el.checked=!!value;else el.value=value;}});pageEditorBlocks=Array.isArray(saved.blocks)?saved.blocks:[];$('#page-blocks-host').innerHTML=pageBlockEditorMarkup();form.classList.remove('hidden');wirePageBlockEditor();}else if(saved) localStorage.removeItem(key);}catch{}
+}
 function wireSitePageManager(){
  const form=$('#page-form');if(!form)return;
  const search=$('#page-search'),size=$('#page-page-size');
  if(search)search.oninput=()=>{pageListPage=1;renderPageAdminList();};
  if(size)size.onchange=()=>{pageListSize=size.value;pageListPage=1;renderPageAdminList();};
+  const parentSearch=$('#page-parent-search'),parentSelect=$('#page-parent');
+  if(parentSearch&&parentSelect)parentSearch.oninput=()=>{const q=parentSearch.value.trim().toLowerCase();[...parentSelect.options].forEach(o=>{if(!o.value)return;o.hidden=!!q&&!o.textContent.toLowerCase().includes(q)&&!o.parentElement.label.toLowerCase().includes(q);});[...parentSelect.querySelectorAll('optgroup')].forEach(g=>{g.hidden=[...g.options].every(o=>o.hidden);});};
  $('#page-add').onclick=()=>{form.reset();$('#page-id').value='';$('#page-cover').value='';$('#page-icon').value='';$('#page-public').checked=false;$('#page-slug').readOnly=true;$('#page-slug').value=nextPageSlug($('#page-parent').value||null);pageEditorBlocks=[];$('#page-blocks-host').innerHTML=pageBlockEditorMarkup();form.classList.remove('hidden');wirePageBlockEditor();form.scrollIntoView({behavior:'smooth',block:'start'});};$('#page-parent').onchange=()=>{if(!$('#page-id').value)$('#page-slug').value=nextPageSlug($('#page-parent').value||null);};
- $('#page-cancel').onclick=()=>form.classList.add('hidden');
+ $('#page-cancel').onclick=()=>{form.classList.add('hidden');try{localStorage.removeItem('ulblog-page-editor-draft');}catch{}};
  $('#page-icon-file').onchange=async()=>{
   const file=$('#page-icon-file').files?.[0];if(!file)return;
   if(file.size>2*1024*1024){say('导航图标最大 2 MB');$('#page-icon-file').value='';return;}
@@ -508,7 +517,7 @@ function wireSitePageManager(){
   const file=$('#page-cover-file').files?.[0];if(!file)return;
   try{$('#page-cover').value=await uploadPageMedia(file,'covers');say('封面图已上传');}catch(error){say('封面上传失败：'+error.message);}finally{$('#page-cover-file').value='';}
  };
- wirePageBlockEditor();renderPageAdminList();renderPageTrash();
+ wirePageBlockEditor();wirePageDraftPersistence();renderPageAdminList();renderPageTrash();
  form.onsubmit=async event=>{
   event.preventDefault();
   try{
