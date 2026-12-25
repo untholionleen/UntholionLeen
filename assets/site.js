@@ -405,19 +405,45 @@ async function renderAdminCases(){
  const {data,error}=await db.from('service_cases').select('id,case_number,requester_id,assigned_to,business_domain,case_type,title,description,status,priority,is_sensitive,created_at,due_at').order('created_at',{ascending:false}).limit(150);
  if(error){box.innerHTML='<p class="error-text">事项读取失败：'+escapeHTML(error.message)+'</p>';return;}
  window.__ulCases=data||[];
+ const caseIds=(data||[]).map(c=>c.id);
+ let documents=[];
+ if(caseIds.length){
+  const {data:docs,error:docError}=await db.from('service_case_documents').select('id,case_id,uploaded_by,storage_path,file_name,mime_type,file_size,sha256,review_status,review_note,created_at').in('case_id',caseIds).order('created_at',{ascending:false}).limit(500);
+  if(docError)console.warn('case documents could not be read:',docError.message);
+  documents=docs||[];
+ }
+ const docsByCase=new Map();
+ for(const d of documents){if(!docsByCase.has(d.case_id))docsByCase.set(d.case_id,[]);docsByCase.get(d.case_id).push(d);}
+ const isPrivileged=['owner','admin'].includes(currentRole);
  const draw=()=>{
   const q=($('#admin-case-search')?.value||'').trim().toLowerCase(),status=$('#admin-case-filter')?.value||'';
   const rows=(window.__ulCases||[]).filter(c=>(!status||c.status===status)&&(!q||[c.case_number,c.title,c.business_domain].join(' ').toLowerCase().includes(q)));
-  box.innerHTML=rows.map(c=>'<article class="case-admin-row"><div class="case-admin-head"><div><small>'+escapeHTML(c.case_number)+' · '+escapeHTML(c.business_domain)+' / '+escapeHTML(c.case_type)+'</small><h3>'+escapeHTML(c.title)+'</h3></div><span class="case-status case-status-'+escapeHTML(c.status)+'">'+caseStatusLabel(c.status)+'</span></div><p>'+escapeHTML((c.description||'').slice(0,340))+(c.is_sensitive?' · 含敏感材料':'')+'</p><div class="case-admin-edit"><label>办理状态<select data-case-status="'+escapeHTML(c.id)+'">'+['submitted','accepted','processing','need_materials','under_review','returned','rejected','completed','withdrawn','archived','cancelled'].map(s=>'<option value="'+s+'" '+(s===c.status?'selected':'')+'>'+caseStatusLabel(s)+'</option>').join('')+'</select></label><label>办理人 UUID<input data-case-assignee="'+escapeHTML(c.id)+'" value="'+escapeHTML(c.assigned_to||'')+'" placeholder="留空表示未分派"></label><button type="button" data-case-save-admin="'+escapeHTML(c.id)+'">保存办理状态</button><button type="button" data-case-task="'+escapeHTML(c.id)+'">创建审核任务</button></div></article>').join('')||'<p class="muted">没有符合条件的事项。</p>';
+  box.innerHTML=rows.map(c=>{
+   const docs=(docsByCase.get(c.id)||[]).map(d=>'<div class="case-document-row"><div><b>'+escapeHTML(d.file_name)+'</b><small>'+escapeHTML(d.mime_type)+' · '+Math.ceil(d.file_size/1024)+' KB · '+escapeHTML(d.sha256||'未计算哈希')+'</small></div><span class="case-status">'+escapeHTML(d.review_status)+'</span><button type="button" data-case-doc-open="'+escapeHTML(d.id)+'">生成查看链接</button>'+(isPrivileged?'<label>材料审核<select data-doc-status="'+escapeHTML(d.id)+'">'+['pending','accepted','replace_requested','rejected'].map(x=>'<option value="'+x+'" '+(x===d.review_status?'selected':'')+'>'+x+'</option>').join('')+'</select></label><input data-doc-note="'+escapeHTML(d.id)+'" maxlength="2000" value="'+escapeHTML(d.review_note||'')+'" placeholder="材料审核意见"><button type="button" data-doc-save="'+escapeHTML(d.id)+'">保存材料审核</button>':'')+'<span id="case-doc-link-'+escapeHTML(d.id)+'"></span></div>').join('')||'<p class="muted">申请人尚未上传材料。</p>';
+   const canManage=['owner','admin'].includes(currentRole)||c.assigned_to===currentUser?.id;
+   const controls=canManage?'<div class="case-admin-edit"><label>办理状态<select data-case-status="'+escapeHTML(c.id)+'">'+['submitted','accepted','processing','need_materials','under_review','returned','rejected','completed','withdrawn','archived','cancelled'].map(s=>'<option value="'+s+'" '+(s===c.status?'selected':'')+'>'+caseStatusLabel(s)+'</option>').join('')+'</select></label><label>办理人 UUID<input data-case-assignee="'+escapeHTML(c.id)+'" value="'+escapeHTML(c.assigned_to||'')+'" placeholder="留空表示未分派"></label><button type="button" data-case-save-admin="'+escapeHTML(c.id)+'">保存办理状态</button>'+(isPrivileged?'<button type="button" data-case-task="'+escapeHTML(c.id)+'">转入审核</button>':'')+'</div>':'<p class="muted">您以审核身份查看此事项，不可直接修改办理状态。</p>';
+   return '<article class="case-admin-row"><div class="case-admin-head"><div><small>'+escapeHTML(c.case_number)+' · '+escapeHTML(c.business_domain)+' / '+escapeHTML(c.case_type)+'</small><h3>'+escapeHTML(c.title)+'</h3></div><span class="case-status case-status-'+escapeHTML(c.status)+'">'+caseStatusLabel(c.status)+'</span></div><p>'+escapeHTML((c.description||'').slice(0,340))+(c.is_sensitive?' · 含敏感材料':'')+'</p>'+controls+'<section class="case-documents"><h4>申请材料（'+(docsByCase.get(c.id)||[]).length+'）</h4>'+docs+'</section></article>';
+  }).join('')||'<p class="muted">没有符合条件的事项。</p>';
   box.querySelectorAll('[data-case-save-admin]').forEach(b=>b.onclick=async()=>{
    const id=b.dataset.caseSaveAdmin,status=box.querySelector('[data-case-status="'+id+'"]').value,assignee=box.querySelector('[data-case-assignee="'+id+'"]').value.trim()||null;
    if(assignee&&!/^[0-9a-f-]{36}$/i.test(assignee))return say('办理人 UUID 格式不正确。');
-   b.disabled=true;
-   const {error}=await db.from('service_cases').update({status,assigned_to:assignee}).eq('id',id);
-   b.disabled=false;if(error)return say('保存失败：'+error.message);
-   say('事项已更新，系统已记录状态变更');await renderAdminCases();
+   b.disabled=true;const {error}=await db.from('service_cases').update({status,assigned_to:assignee}).eq('id',id);b.disabled=false;
+   if(error)return say('保存失败：'+error.message);say('事项已更新，系统已记录状态变更');await renderAdminCases();
   });
   box.querySelectorAll('[data-case-task]').forEach(b=>b.onclick=()=>{try{sessionStorage.setItem('ulblog-review-case-id',b.dataset.caseTask);}catch(e){}location.href='./admin/reviews.html#oa';});
+  box.querySelectorAll('[data-case-doc-open]').forEach(b=>b.onclick=async()=>{
+   const doc=documents.find(d=>d.id===b.dataset.caseDocOpen);if(!doc)return;
+   const target=$('#case-doc-link-'+doc.id);b.disabled=true;
+   const {data:signed,error:signError}=await db.storage.from('case-documents').createSignedUrl(doc.storage_path,900);
+   b.disabled=false;
+   if(signError)return say('生成材料查看链接失败：'+signError.message);
+   target.innerHTML='<a href="'+escapeHTML(signed.signedUrl)+'" target="_blank" rel="noopener noreferrer">打开（15 分钟有效）</a>';
+  });
+  box.querySelectorAll('[data-doc-save]').forEach(b=>b.onclick=async()=>{
+   const id=b.dataset.docSave,review_status=box.querySelector('[data-doc-status="'+id+'"]').value,review_note=box.querySelector('[data-doc-note="'+id+'"]').value.trim();
+   b.disabled=true;const {error}=await db.from('service_case_documents').update({review_status,review_note,reviewed_at:new Date().toISOString()}).eq('id',id);b.disabled=false;
+   if(error)return say('材料审核保存失败：'+error.message);say('材料审核意见已保存');await renderAdminCases();
+  });
  };
  $('#admin-case-search')?.addEventListener('input',draw);$('#admin-case-filter')?.addEventListener('change',draw);draw();
 }
