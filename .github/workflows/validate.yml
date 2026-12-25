@@ -1,7 +1,9 @@
 name: Validate UL's Blog
 on:
   push:
-    branches: ["**"]
+    branches:
+      - main
+      - feature/admin-workspace-editor-20261225
   pull_request:
     branches: [main]
 permissions:
@@ -10,8 +12,19 @@ jobs:
   validate:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout source
+        uses: actions/checkout@v4
       - name: Validate browser JavaScript syntax
         run: node --check assets/site.js
-      - name: Check standalone admin entry
-        run: test -s admin.html
+      - name: Run static smoke tests
+        run: node scripts/smoke-check.mjs
+      - name: Confirm Pages routes exist
+        run: |
+          test -s index.html
+          test -s admin/index.html
+          test -s admin/homepage.html
+          test -s admin/pages.html
+          test -s admin/content.html
+          test -s admin/media.html
+          test -s admin/accounts.html
+          test -s admin/system.html
