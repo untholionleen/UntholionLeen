@@ -468,44 +468,78 @@ async function renderAdminUsers(){
 function adminMessagesMarkup(){return '<section class="content-block"><h2>沟通系统状态</h2><p>站内私聊、群组和频道由用户端“消息”入口使用。管理员仅在依法处理举报或系统安全事件时，按权限访问必要记录。</p><p class="muted">本页面不提供管理员任意读取私人聊天内容的入口。</p></section>';}
 function messageCenterMarkup(){
  if(!currentUser)return '<section class="content-block"><h2>消息中心</h2><p>登录后可使用私聊、群组和频道。</p><button class="pill-white" id="messages-login">登录 / 注册</button></section>';
- return '<header class="feed-header"><h1>消息</h1><p>私聊与协作空间。会话内容仅对成员开放。</p></header><section class="content-block"><form id="new-conversation-form" class="chat-new-form"><label>发起私聊（输入对方用户名）<input id="chat-username" required maxlength="40" placeholder="对方的 UL 用户名"></label><button class="pill-white" type="submit">新建私聊</button></form></section><section class="chat-shell"><aside class="chat-list-pane"><div class="section-heading"><h2>会话</h2><button type="button" id="chat-refresh" class="pill-outline">刷新</button></div><div id="conversation-list"><p class="muted">正在读取会话…</p></div></aside><section class="chat-thread-pane"><div id="message-thread"><p class="muted">选择左侧会话开始沟通。</p></div><form id="message-send-form" class="chat-send-form hidden"><textarea id="message-body" rows="2" maxlength="12000" placeholder="输入消息…"></textarea><button class="pill-white" type="submit">发送</button></form></section></section>';
+ return '<header class="feed-header"><h1>消息</h1><p>私聊、群组和频道；消息与附件只对会话成员开放。</p></header><section class="content-block"><form id="new-conversation-form" class="chat-new-form"><label>会话类型<select id="chat-type"><option value="direct">私聊</option><option value="group">群组</option><option value="channel">频道</option></select></label><label>会话名称（群组 / 频道必填）<input id="chat-title" maxlength="160" placeholder="例如：制药工程学习小组"></label><label>参与者用户名（多个用逗号分隔）<input id="chat-usernames" required maxlength="800" placeholder="@username1, @username2"></label><button class="pill-white" type="submit">创建会话</button></form></section><section class="chat-shell"><aside class="chat-list-pane"><div class="section-heading"><h2>会话</h2><button type="button" id="chat-refresh" class="pill-outline">刷新</button></div><div id="conversation-list"><p class="muted">正在读取会话…</p></div></aside><section class="chat-thread-pane"><div id="message-thread"><p class="muted">选择左侧会话开始沟通。</p></div><form id="message-send-form" class="chat-send-form hidden"><textarea id="message-body" rows="2" maxlength="12000" placeholder="输入消息…"></textarea><label class="chat-file-pick">附件<input id="message-file" type="file" accept=".pdf,.jpg,.jpeg,.png,.webp,.mp3,.mp4,.ogg,.webm,.txt,.docx,.xlsx"></label><button class="pill-white" type="submit">发送</button></form></section></section>';
 }
 async function renderConversationList(){
  const box=$('#conversation-list');if(!box||!currentUser)return;
  const {data:members,error}=await db.from('conversation_members').select('conversation_id,member_role,last_read_at').eq('user_id',currentUser.id).order('joined_at',{ascending:false}).limit(100);
  if(error){box.innerHTML='<p class="error-text">'+escapeHTML(error.message)+'</p>';return;}
  const ids=(members||[]).map(x=>x.conversation_id);
- if(!ids.length){box.innerHTML='<p class="muted">还没有会话。输入对方用户名发起私聊。</p>';return;}
+ if(!ids.length){box.innerHTML='<p class="muted">还没有会话。输入用户名创建私聊、群组或频道。</p>';return;}
  const {data:conversations,error:convError}=await db.from('conversations').select('id,conversation_type,title,updated_at,last_message_at').in('id',ids).order('updated_at',{ascending:false});
  if(convError){box.innerHTML='<p class="error-text">'+escapeHTML(convError.message)+'</p>';return;}
- box.innerHTML=(conversations||[]).map(c=>'<button type="button" class="chat-conversation '+(c.id===activeConversationId?'active':'')+'" data-conversation="'+c.id+'"><b>'+escapeHTML(c.title||'未命名会话')+'</b><small>'+escapeHTML(c.conversation_type)+' · '+dateText((c.last_message_at||c.updated_at||'').slice(0,10))+'</small></button>').join('');
+ const typeLabel={direct:'私聊',group:'群组',channel:'频道'};
+ box.innerHTML=(conversations||[]).map(c=>'<button type="button" class="chat-conversation '+(c.id===activeConversationId?'active':'')+'" data-conversation="'+c.id+'"><b>'+escapeHTML(c.title||'未命名会话')+'</b><small>'+typeLabel[c.conversation_type]+' · '+dateText((c.last_message_at||c.updated_at||'').slice(0,10))+'</small></button>').join('');
  box.querySelectorAll('[data-conversation]').forEach(b=>b.onclick=async()=>{activeConversationId=b.dataset.conversation;await renderConversationList();await renderMessageThread(activeConversationId);});
 }
 async function renderMessageThread(id){
  const box=$('#message-thread'),form=$('#message-send-form');if(!box||!id)return;
  const {data,error}=await db.from('messages').select('id,sender_id,body,created_at,attachment_path').eq('conversation_id',id).is('deleted_at',null).order('created_at',{ascending:true}).limit(150);
  if(error){box.innerHTML='<p class="error-text">'+escapeHTML(error.message)+'</p>';return;}
- box.innerHTML='<div class="chat-thread-heading"><b>会话</b><small>最近 150 条消息</small></div>'+(data||[]).map(m=>'<article class="chat-message '+(m.sender_id===currentUser.id?'mine':'')+'"><p>'+escapeHTML(m.body)+'</p><small>'+dateText((m.created_at||'').slice(0,10))+' '+new Date(m.created_at).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'})+'</small></article>').join('')||'<p class="muted">这段会话还没有消息。</p>';
+ const rows=await Promise.all((data||[]).map(async m=>{
+  let attachment='';
+  if(m.attachment_path){
+   const {data:signed,error:signError}=await db.storage.from('conversation-files').createSignedUrl(m.attachment_path,3600);
+   if(!signError&&signed?.signedUrl)attachment='<p><a class="chat-attachment" href="'+escapeHTML(signed.signedUrl)+'" target="_blank" rel="noopener noreferrer">打开附件：'+escapeHTML(m.attachment_path.split('/').pop())+'</a></p>';
+   else attachment='<p class="muted">附件暂不可用。</p>';
+  }
+  return '<article class="chat-message '+(m.sender_id===currentUser.id?'mine':'')+'"><p>'+escapeHTML(m.body||'')+'</p>'+attachment+'<small>'+dateText((m.created_at||'').slice(0,10))+' '+new Date(m.created_at).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'})+'</small></article>';
+ }));
+ box.innerHTML='<div class="chat-thread-heading"><b>会话</b><small>最近 150 条消息</small></div>'+(rows.join('')||'<p class="muted">这段会话还没有消息。</p>');
  form?.classList.remove('hidden');
  box.scrollTop=box.scrollHeight;
+ await db.from('conversation_members').update({last_read_at:new Date().toISOString()}).eq('conversation_id',id).eq('user_id',currentUser.id);
  if(activeConversationChannel){await db.removeChannel(activeConversationChannel);activeConversationChannel=null;}
  activeConversationChannel=db.channel('ulblog-messages-'+id).on('postgres_changes',{event:'INSERT',schema:'public',table:'messages',filter:'conversation_id=eq.'+id},async()=>{if(activeConversationId===id)await renderMessageThread(id);}).subscribe();
 }
 function wireMessageCenter(){
  const login=$('#messages-login');if(login)login.onclick=()=>open('#auth-dialog');
  const create=$('#new-conversation-form');if(create&&db&&currentUser){
-  create.onsubmit=async e=>{e.preventDefault();const username=$('#chat-username').value.trim().replace(/^@/,'');if(!username)return;
-   const {data:person,error}=await db.from('profiles').select('id,display_name,username').eq('username',username).maybeSingle();
-   if(error||!person){say('没有找到这个用户名。');return;}
-   const {data:conversationId,error:createError}=await db.rpc('create_conversation',{p_conversation_type:'direct',p_title:person.display_name||person.username,p_member_ids:[person.id]});
+  create.onsubmit=async e=>{
+   e.preventDefault();
+   const type=$('#chat-type').value,title=$('#chat-title').value.trim();
+   const usernames=[...new Set($('#chat-usernames').value.split(',').map(x=>x.trim().replace(/^@/, '').toLowerCase()).filter(Boolean))];
+   if(!usernames.length)return say('请至少填写一位参与者用户名。');
+   if(type==='direct'&&usernames.length!==1)return say('私聊只能填写一位参与者；多人请选群组或频道。');
+   if(type!=='direct'&&!title)return say('群组或频道需要填写名称。');
+   const {data:people,error}=await db.from('profiles').select('id,display_name,username').in('username',usernames);
+   if(error)return say('查找参与者失败：'+error.message);
+   if(!people||people.length!==usernames.length)return say('有用户名未找到，请核对拼写。');
+   if(people.some(x=>x.id===currentUser.id))return say('不要把自己重复添加为参与者。');
+   const convTitle=type==='direct'?(people[0].display_name||people[0].username):title;
+   const {data:conversationId,error:createError}=await db.rpc('create_conversation',{p_conversation_type:type,p_title:convTitle,p_member_ids:people.map(x=>x.id)});
    if(createError)return say('无法创建会话：'+createError.message);
-   activeConversationId=conversationId;$('#chat-username').value='';await renderConversationList();await renderMessageThread(conversationId);say('私聊已创建');
+   activeConversationId=conversationId;$('#chat-usernames').value='';$('#chat-title').value='';
+   await renderConversationList();await renderMessageThread(conversationId);say('会话已创建');
   };
   $('#chat-refresh').onclick=renderConversationList;
-  $('#message-send-form').onsubmit=async e=>{e.preventDefault();const body=$('#message-body').value.trim();if(!body||!activeConversationId)return;
-   const {error}=await db.from('messages').insert({conversation_id:activeConversationId,sender_id:currentUser.id,body});
-   if(error)return say('消息发送失败：'+error.message);
-   $('#message-body').value='';await renderMessageThread(activeConversationId);await renderConversationList();
+  $('#message-send-form').onsubmit=async e=>{
+   e.preventDefault();const body=$('#message-body').value.trim(),file=$('#message-file')?.files?.[0];if((!body&&!file)||!activeConversationId)return;
+   let attachment_path=null;
+   try{
+    if(file){
+     const allowed=['application/pdf','image/jpeg','image/png','image/webp','audio/mpeg','audio/mp4','audio/ogg','video/mp4','video/webm','text/plain','application/vnd.openxmlformats-officedocument.wordprocessingml.document','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'];
+     if(!allowed.includes(file.type)||file.size>50*1024*1024)throw new Error('附件格式不支持或超过 50 MB。');
+     const safe=file.name.replace(/[^\p{L}\p{N}._-]+/gu,'_').slice(-120)||'attachment';
+     attachment_path=activeConversationId+'/'+currentUser.id+'/'+Date.now()+'-'+safe;
+     const {error:uploadError}=await db.storage.from('conversation-files').upload(attachment_path,file,{upsert:false,contentType:file.type,cacheControl:'3600'});
+     if(uploadError)throw uploadError;
+    }
+    const {error}=await db.from('messages').insert({conversation_id:activeConversationId,sender_id:currentUser.id,body,attachment_path});
+    if(error){if(attachment_path)await db.storage.from('conversation-files').remove([attachment_path]);throw error;}
+    $('#message-body').value='';if($('#message-file'))$('#message-file').value='';
+    await renderMessageThread(activeConversationId);await renderConversationList();
+   }catch(err){say('消息发送失败：'+err.message);}
   };
   renderConversationList();
  }
