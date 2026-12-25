@@ -127,7 +127,7 @@ Project URL：`https://wzpysyebbhordwkfwmaw.supabase.co`
 分享解析服务：
 `https://wzpysyebbhordwkfwmaw.supabase.co/functions/v1/share`
 
-## GitHub Pages 部署
+## OA 2.0 工作台规范\n\n本轮 OA 设计与安全审查已整理在 [docs/ADMIN-OPERATIONS-2.0.md](docs/ADMIN-OPERATIONS-2.0.md)，包括事项中心、审核流程、用户角色、隐私处理、审计、防篡改边界和分阶段验收。OA 管理界面已采用蓝白业务工作台视觉，用户门户保留黑色信息流风格。\n\n## GitHub Pages 部署
 
 仓库已配置 `.github/workflows/pages.yml`：
 
