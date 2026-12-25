@@ -166,12 +166,12 @@ function wireRichEditor(key){
  editor.addEventListener('paste',async event=>{
   const clipboard=event.clipboardData;
   if(!clipboard)return;
-  const imageItems=[...(clipboard.items||[])].filter(item=>item.kind==='file'&&/^image\\//i.test(item.type));
+  const imageItems=[...(clipboard.items||[])].filter(item=>item.kind==='file'&&/^image\//i.test(item.type));
   let files=imageItems.map(item=>item.getAsFile()).filter(Boolean);
-  if(!files.length)files=[...(clipboard.files||[])].filter(file=>/^image\\//i.test(file.type));
+  if(!files.length)files=[...(clipboard.files||[])].filter(file=>/^image\//i.test(file.type));
   const html=clipboard.getData('text/html')||'';
   const htmlDoc=html?new DOMParser().parseFromString(html,'text/html'):null;
-  const imageSources=htmlDoc?[...htmlDoc.querySelectorAll('img')].map(img=>img.getAttribute('src')||img.getAttribute('data-src')||'').filter(src=>/^data:image\\//i.test(src)||/^https?:\\/\\//i.test(src)):[];
+  const imageSources=htmlDoc?[...htmlDoc.querySelectorAll('img')].map(img=>img.getAttribute('src')||img.getAttribute('data-src')||'').filter(src=>/^data:image\//i.test(src)||/^https?:\/\//i.test(src)):[];
   if(!imageSources.length&&!files.length)return;
   event.preventDefault();
   say('正在处理剪贴板图片…');
@@ -197,9 +197,9 @@ function wireRichEditor(key){
    }catch(error){say('剪贴板图片上传失败：'+(error?.message||'未知错误'));}
   }
  });
- editor.addEventListener('dragover',event=>{if([...((event.dataTransfer&&event.dataTransfer.items)||[])].some(item=>item.kind==='file'&&/^image\\//i.test(item.type)))event.preventDefault();});
+ editor.addEventListener('dragover',event=>{if([...((event.dataTransfer&&event.dataTransfer.items)||[])].some(item=>item.kind==='file'&&/^image\//i.test(item.type)))event.preventDefault();});
  editor.addEventListener('drop',async event=>{
-  const files=[...(event.dataTransfer?.files||[])].filter(file=>/^image\\//i.test(file.type));
+  const files=[...(event.dataTransfer?.files||[])].filter(file=>/^image\//i.test(file.type));
   if(!files.length)return;
   event.preventDefault();
   for(const source of files){
@@ -222,7 +222,7 @@ function typesetPostMath(){
  if(window.MathJax?.typesetPromise){const nodes=[...document.querySelectorAll('.post-body')];if(nodes.length)window.MathJax.typesetPromise(nodes).catch(error=>console.warn('LaTeX render:',error));}
 }
 
-function metricText(value){const n=Math.max(0,Number(value)||0);if(n>=100000000)return (n/100000000).toFixed(1).replace(/\\.0$/,'')+'亿';if(n>=10000)return (n/10000).toFixed(1).replace(/\\.0$/,'')+'万';if(n>=1000)return (n/1000).toFixed(1).replace(/\\.0$/,'')+'K';return String(n);}
+function metricText(value){const n=Math.max(0,Number(value)||0);if(n>=100000000)return (n/100000000).toFixed(1).replace(/\.0$/,'')+'亿';if(n>=10000)return (n/10000).toFixed(1).replace(/\.0$/,'')+'万';if(n>=1000)return (n/1000).toFixed(1).replace(/\.0$/,'')+'K';return String(n);}
 function postTimeLabel(value){
  const d=new Date(value||'');if(Number.isNaN(d.getTime()))return '时间未知';
  const seconds=Math.max(0,Math.floor((Date.now()-d.getTime())/1000));
@@ -260,7 +260,7 @@ function postCard(p){
  const slug=p.section||p.category||'home',section=postSectionName(slug);
  const source=postPlainText(p.content_html||p.body||''),excerpt=source.length>260?source.slice(0,260).trim()+'…':source;
  const stamp=p.published_at||p.created_at,authorName=p.author?.display_name||p.author?.username||'UL 用户',username=p.author?.username||'user',avatar=p.author?.avatar_url||'./assets/ul-mark.svg?v=30';
- const mediaCount=(Array.isArray(p.attachments)?p.attachments.length:0)+(p.content_html?.match(/<img\\b/gi)||[]).length;
+ const mediaCount=(Array.isArray(p.attachments)?p.attachments.length:0)+(p.content_html?.match(/<img\b/gi)||[]).length;
  return '<article class="post post-clickable" data-post-card="'+escapeHTML(p.id)+'" data-view-count="'+(Number(p.view_count)||0)+'"><img class="avatar" src="'+escapeHTML(avatar)+'" alt="'+escapeHTML(authorName)+'"><div class="post-content"><div class="post-meta"><strong>'+escapeHTML(authorName)+'</strong><small><button type="button" class="text-link" data-open-user="'+escapeHTML(p.author_id)+'">@'+escapeHTML(username)+'</button> · <time datetime="'+escapeHTML(stamp||'')+'">'+escapeHTML(postTimeLabel(stamp))+'</time></small></div><div class="post-category">'+escapeHTML(section)+'</div>'+(p.title?'<h3><a class="post-title-link" href="#post-'+escapeHTML(p.id)+'" data-open-post="'+escapeHTML(p.id)+'">'+escapeHTML(p.title)+'</a></h3>':'')+'<div class="post-excerpt">'+escapeHTML(excerpt||'打开文章查看完整内容。')+'</div>'+renderPostMediaPreview(p)+(mediaCount?'<small class="post-media-count">含 '+mediaCount+' 个图片或附件</small>':'')+'<div class="post-metrics" aria-label="动态数据"><span data-post-metric="views">浏览 '+metricText(p.view_count)+'</span><span>评论 '+metricText(p.reply_count)+'</span><span>转发 '+metricText(p.repost_count)+'</span><span>喜欢 '+metricText(p.like_count)+'</span></div><div class="post-foot"><button type="button" data-like="'+escapeHTML(p.id)+'" data-count="'+(Number(p.like_count)||0)+'">赞 '+metricText(p.like_count)+'</button><button type="button" data-repost="'+escapeHTML(p.id)+'" data-count="'+(Number(p.repost_count)||0)+'">转发 '+metricText(p.repost_count)+'</button><button type="button" data-bookmark="'+escapeHTML(p.id)+'">收藏</button><button type="button" data-open-post="'+escapeHTML(p.id)+'">评论 / 阅读 →</button><button type="button" data-share="'+escapeHTML(p.id)+'">分享链接</button></div></div></article>';
 }
 function observePostImpressions(){
@@ -489,7 +489,7 @@ async function renderMyServiceCases(){
   const id=b.dataset.caseUpload,file=box.querySelector('[data-case-file="'+id+'"]')?.files?.[0];if(!file)return say('请先选择需要上传的材料。');
   const allowed=['application/pdf','image/jpeg','image/png','image/webp','application/vnd.openxmlformats-officedocument.wordprocessingml.document','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','text/plain'];
   if(!allowed.includes(file.type)||file.size>50*1024*1024)return say('文件格式不支持，或超过 50 MB。');
-  const safe=file.name.replace(/[^\\p{L}\\p{N}._-]+/gu,'_').slice(-120)||'attachment';
+  const safe=file.name.replace(/[^\p{L}\p{N}._-]+/gu,'_').slice(-120)||'attachment';
   const path=id+'/'+currentUser.id+'/'+Date.now()+'-'+safe;
   b.disabled=true;
   try{

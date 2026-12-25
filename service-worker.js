@@ -1,4 +1,4 @@
-const CACHE_NAME = "ulblog-shell-v7";
+const CACHE_NAME = "ulblog-shell-v8";
 const SHELL = [
   "/UntholionLeen/",
   "/UntholionLeen/index.html",

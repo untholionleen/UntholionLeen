@@ -129,4 +129,4 @@ PWA 文件：
 - 不建立未经授权的 Z-Library、Anna’s Archive 或付费数据库镜像，不分发商业软件/游戏本体，不绕过版权和访问控制。
 - 不承诺绝对防 AI、绝对防篡改或绝对防入侵；采用最小权限、RLS、输入校验、服务端权限、审计、备份和恢复演练。
 
-**UL’s Blog — A personal digital space for thoughts, learning, culture, work and knowledge.**
+**UL’s Blog — A personal digital space for learning, culture, work and knowledge.**
