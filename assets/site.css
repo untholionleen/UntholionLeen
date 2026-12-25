@@ -520,3 +520,15 @@ body[data-admin-portal="true"] .user-admin-row small{color:#64788c}
 .page-revision-dialog::backdrop{background:rgba(12,25,38,.55)}
 .user-admin-row small{display:block}
 .user-admin-row [data-account-toggle]{white-space:nowrap}
+
+/* Community safety and report moderation */
+.profile-safety-actions,.comment-actions,.report-admin-controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.comment-actions{margin-top:8px}
+.comment-actions button{border:0;background:transparent;color:var(--muted);font-size:12px;cursor:pointer;padding:4px 8px}
+.report-admin-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(220px,320px);gap:16px;padding:14px 0;border-bottom:1px solid var(--oa-border,#dce5ed)}
+.report-admin-row small,.report-admin-row p{display:block;color:#657b8f;font-size:12px;margin:6px 0;overflow-wrap:anywhere}
+.report-admin-controls{align-items:stretch;flex-direction:column}
+.report-admin-controls select,.report-admin-controls textarea{width:100%;border:1px solid #ccd8e3;border-radius:8px;padding:8px;background:#fff;color:#20384d}
+.report-admin-controls button{align-self:flex-start}
+.report-status{align-self:center;color:#657b8f;font-size:12px}
+@media(max-width:720px){.report-admin-row{grid-template-columns:1fr}.profile-safety-actions{gap:6px}}
