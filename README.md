@@ -18,7 +18,7 @@ UL’s Blog 是以个人主页为入口的综合数字门户和个人办公工�
 | 栏目 | 内容方向 |
 |---|---|
 | 首页 | 个人介绍、日历、重要日期、倒计时、教育经历、荣誉、网站地图和公开联系方式 |
-| 思想 | 总体个人动态、知识记录与内容索引 |
+| 社交动态 | 个人动态、关注关系、讨论与内容分享 |
 | 教育 | 小学、中学、高等、继续教育；课程、科研训练、竞赛和证书 |
 | 文化 | 潮汕文化、文旅、智慧课程、音乐发行、写作和视频创作 |
 | 综合事务 | 企业建设、个人发展、综合服务、在线事项申请与津缘 |
@@ -96,7 +96,7 @@ Supabase Project Ref：`wzpysyebbhordwkfwmaw`
 - `user_follows`、`post_comments`、`post_reactions`、`user_blocks`：基础社交关系。
 - `conversations`、`conversation_members`、`messages`：私聊/群组/频道基础数据。
 
-上述新增公开 schema 表已开启 RLS。事项材料和会话附件存储在非公开 Storage bucket，按用户或会话成员校验。重要状态事件由数据库触发器写入，不允许普通客户端直接伪造事件历史。
+上述新增公开 schema 表已开启 RLS。公开动态图片存储在 `site-media` 公共桶，任何获得图片 URL 的人都能读取，因此只上传允许公开的内容；私聊/群组附件与事项材料分别存储在 `conversation-files`、`case-documents` 等私有桶，按会话成员或事项参与权限校验。重要状态事件由数据库触发器写入，不允许普通客户端直接伪造事件历史。
 
 安全顾问本轮已不再报告重复宽松策略；仍提示 **Leaked Password Protection Disabled**。需要在 Supabase Dashboard → Authentication → Security and Protection 中手动开启（如果当前套餐支持）。另有 unused-index 信息提示，因为新模块尚缺真实业务流量，不能仅凭“未使用”就删除索引。
 
