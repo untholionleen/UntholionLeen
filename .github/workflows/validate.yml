@@ -1,0 +1,17 @@
+name: Validate UL's Blog
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate browser JavaScript syntax
+        run: node --check assets/site.js
+      - name: Check standalone admin entry
+        run: test -s admin.html
