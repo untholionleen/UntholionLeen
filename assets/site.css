@@ -500,3 +500,9 @@ body[data-admin-portal="true"] .case-admin-edit button,
 body[data-admin-portal="true"] .user-admin-row button,
 body[data-admin-portal="true"] .grant-admin-row button{background:#f5f8fb;color:#245477;border:1px solid #cbd6e1}
 body[data-admin-portal="true"] .user-admin-row small{color:#64788c}
+
+.chat-file-pick{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;border:1px solid #353d43;border-radius:9px;padding:9px 12px;color:#c7d0d8;background:#101417;font-size:12px;cursor:pointer}
+.chat-file-pick input{width:1px;height:1px;position:absolute;opacity:0;pointer-events:none}
+.chat-attachment{display:inline-flex;max-width:100%;padding:7px 10px;border:1px solid #3a4650;border-radius:8px;color:#aad6f6;background:#0a1822;font-size:12px;overflow-wrap:anywhere}
+.chat-thread-pane #message-thread{scroll-behavior:smooth}
+.case-request-panel{margin-bottom:14px}
