@@ -434,3 +434,69 @@ body[data-admin-portal="true"] .admin-main .admin-section-nav a{background:#f6f9
 body[data-admin-portal="true"] .admin-main .admin-section-nav a:hover{background:#e7f1fb;color:#14558d}
 body[data-admin-portal="true"] .admin-main .page-manager-toolbar input[type=search]{background:#fff;color:#172536}
 @media(max-width:680px){body[data-admin-portal="true"] .admin-sidebar{background:#102b46;border-bottom-color:#24445f}body[data-admin-portal="true"] .admin-brand{color:#fff}body[data-admin-portal="true"] .admin-back-link{color:#d7e5f2}}
+
+
+/* Operational service desk, social discussion and Telegram-inspired messaging */
+.case-admin-toolbar{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0}
+.case-admin-toolbar input,.case-admin-toolbar select{min-width:180px;flex:1}
+.case-user-row,.case-admin-row,.comment-row,.notification-row,.user-admin-row,.grant-admin-row{padding:14px 0;border-bottom:1px solid #252a2e}
+.case-user-heading,.case-admin-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.case-user-row h3,.case-admin-row h3{font-size:16px;margin:8px 0}
+.case-user-row p,.case-admin-row p{font-size:13px;color:var(--muted);line-height:1.7;overflow-wrap:anywhere}
+.case-status{display:inline-flex;align-items:center;border:1px solid #444;border-radius:999px;padding:4px 9px;font-size:11px;white-space:nowrap}
+.case-status-submitted,.case-status-under_review{border-color:#8c6b29;color:#e2bd70}
+.case-status-processing,.case-status-accepted{border-color:#326d98;color:#8dc6ed}
+.case-status-completed{border-color:#3b865c;color:#8bd6a8}
+.case-status-rejected,.case-status-returned{border-color:#9a4e4e;color:#ef9d9d}
+.case-actions,.case-admin-edit{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
+.case-actions button,.case-actions .case-upload-label,.case-admin-edit button{border:1px solid #3a4147;background:#101417;color:#e9eef2;border-radius:8px;padding:7px 10px;font-size:12px}
+.case-upload-label{cursor:pointer}.case-upload-label input{display:none}
+.case-admin-edit label{display:grid;gap:5px;flex:1;min-width:170px;font-size:12px;color:#9ca5ac}
+.case-admin-edit input,.case-admin-edit select{min-width:0;width:100%;background:#101417;border:1px solid #3a4147;border-radius:7px;padding:8px;color:#fff}
+.case-event-list{margin-top:12px;padding:10px 12px;border-left:2px solid #333;background:#090b0d}
+.case-event-list p{font-size:12px;color:#aab3ba;margin:7px 0}
+.case-event-list small{color:#777}
+.user-admin-row{display:grid;grid-template-columns:minmax(0,1fr) 180px auto;gap:10px;align-items:center}
+.user-admin-row small{display:block;color:#77818a;font-size:11px;margin-top:4px;overflow-wrap:anywhere}
+.user-admin-row select{background:#101417;border:1px solid #3a4147;border-radius:7px;padding:8px;color:#fff}
+.user-admin-row button,.grant-admin-row button{background:#101417;border:1px solid #3a4147;border-radius:7px;color:#e9eef2;padding:8px 10px;font-size:12px}
+.grant-admin-row{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12px;color:#bfc7ce}
+.notification-row{display:flex;align-items:flex-start;justify-content:space-between;gap:14px}
+.notification-row p{font-size:13px;line-height:1.6;margin:5px 0}
+.notification-row small{color:#7d858c}
+.notification-row button{flex:none;border:1px solid #42494f;border-radius:999px;padding:7px 10px;color:#dfe5ea;background:#111519;font-size:11px}
+.notification-row.unread{background:#0c1115;padding-left:10px;border-left:2px solid #1d9bf0}
+.comment-row{padding:12px 0}.comment-row p{margin:6px 0;font-size:14px;line-height:1.7;white-space:pre-wrap}.comment-row small{font-size:11px;color:#7c858c}
+.comment-form{display:grid;gap:10px;margin-top:14px}
+.comment-form textarea,.chat-send-form textarea{width:100%;background:#101417;border:1px solid #353d43;border-radius:10px;padding:12px;color:#fff;resize:vertical}
+.text-link{background:transparent;border:0;color:#9dbfe0;padding:0;font-size:inherit;text-decoration:underline;text-underline-offset:3px}
+.chat-new-form{display:flex;gap:12px;align-items:end}.chat-new-form label{display:grid;gap:6px;flex:1;font-size:12px;color:#aab2b9}.chat-new-form input{background:#111519;border:1px solid #343b41;border-radius:9px;padding:10px;color:#fff}
+.chat-shell{display:grid;grid-template-columns:minmax(190px,250px) minmax(0,1fr);min-height:460px;border:1px solid #2c3237;border-radius:14px;overflow:hidden;margin:16px}
+.chat-list-pane{padding:14px;border-right:1px solid #2b3136;background:#080a0c;min-width:0}
+.chat-conversation{display:grid;gap:5px;width:100%;text-align:left;background:transparent;border:1px solid transparent;border-radius:9px;padding:10px;margin:3px 0;color:#eef2f5}
+.chat-conversation:hover,.chat-conversation.active{background:#111a21;border-color:#2d4658}
+.chat-conversation small{font-size:11px;color:#858f97}
+.chat-thread-pane{display:flex;flex-direction:column;min-width:0;min-height:460px;padding:12px}
+#message-thread{flex:1;min-height:320px;max-height:520px;overflow:auto;display:flex;flex-direction:column;gap:9px;padding:8px}
+.chat-thread-heading{display:flex;justify-content:space-between;color:#abb4bb;font-size:12px;padding-bottom:8px;border-bottom:1px solid #24292d}
+.chat-message{max-width:min(85%,520px);align-self:flex-start;padding:10px 12px;border-radius:13px 13px 13px 4px;background:#151a1e;border:1px solid #2c3339}
+.chat-message.mine{align-self:flex-end;background:#10283a;border-color:#25506e;border-radius:13px 13px 4px 13px}
+.chat-message p{margin:0;color:#e9eef2;font-size:14px;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere}
+.chat-message small{display:block;margin-top:5px;font-size:10px;color:#8a959e;text-align:right}
+.chat-send-form{display:flex;align-items:end;gap:10px;padding-top:12px;border-top:1px solid #24292d}
+.chat-send-form textarea{flex:1;min-width:0}
+@media(max-width:640px){.user-admin-row{grid-template-columns:minmax(0,1fr) auto}.user-admin-row select{grid-column:1}.user-admin-row button{grid-column:2;grid-row:2}.chat-shell{grid-template-columns:1fr;margin:10px}.chat-list-pane{border-right:0;border-bottom:1px solid #2b3136}.chat-list-pane #conversation-list{display:flex;overflow-x:auto;gap:7px}.chat-conversation{min-width:150px}.chat-thread-pane{min-height:380px}.chat-new-form{display:grid}.chat-send-form{align-items:stretch}.case-admin-edit label{min-width:100%}}
+/* OA service pages use the same formal light workbench palette */
+body[data-admin-portal="true"] .case-admin-row,
+body[data-admin-portal="true"] .user-admin-row,
+body[data-admin-portal="true"] .grant-admin-row{border-color:var(--oa-border);color:#20384d}
+body[data-admin-portal="true"] .case-admin-row p,
+body[data-admin-portal="true"] .case-user-row p{color:#5f7488}
+body[data-admin-portal="true"] .case-status{background:#f7fafc}
+body[data-admin-portal="true"] .case-admin-edit input,
+body[data-admin-portal="true"] .case-admin-edit select,
+body[data-admin-portal="true"] .user-admin-row select{background:#fff;color:#172536;border:1px solid #cbd6e1}
+body[data-admin-portal="true"] .case-admin-edit button,
+body[data-admin-portal="true"] .user-admin-row button,
+body[data-admin-portal="true"] .grant-admin-row button{background:#f5f8fb;color:#245477;border:1px solid #cbd6e1}
+body[data-admin-portal="true"] .user-admin-row small{color:#64788c}
