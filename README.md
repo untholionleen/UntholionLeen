@@ -173,3 +173,15 @@ Project URL：`https://wzpysyebbhordwkfwmaw.supabase.co`
 - [六份可复制 HTML 邮件模板](docs/supabase-email-templates/README.md)
 
 照片管理位于 OA 的“首页照片管理”。首页照片使用公开横幅存储；请只上传明确同意公开的家庭合照。
+
+
+## 管理工作区改进（2026-12-25）
+
+本轮改动先在独立分支中验证，正式合并前不会影响线上站点：
+
+- 备份分支：`backup/pre-admin-rebuild-20261225`
+- 独立管理入口：`/admin.html#oa`
+- 页面编辑草稿：浏览器本地自动暂存，重新进入编辑器时可选择恢复。
+- 页面树：按一级栏目分组，支持检索，父级选择限制在一级/二级。
+- 外部链接与资源：内容链接接受 HTTP/HTTPS；HTTPS 页面中的 HTTP 媒体可能受浏览器混合内容策略限制。
+- 变更评审：GitHub Pull Request #2，需通过检查后再合并。
