@@ -222,15 +222,18 @@ async function recordPostView(post){
  if(error&&error.code!=='23505')console.warn('Post view metric was not recorded:',error.message);
  return !error;
 }
+function isHttpMediaUrl(value){
+ try{const url=new URL(String(value||''));return url.protocol==='https:'||url.protocol==='http:';}catch{return false;}
+}
 function renderPostMediaPreview(post){
  const images=[];
  try{
   const doc=new DOMParser().parseFromString(String(post.content_html||''),'text/html');
-  doc.querySelectorAll('img').forEach(img=>{const url=img.getAttribute('src')||'';if(/^https?:\\/\\//i.test(url)&&!images.some(x=>x.url===url))images.push({url,alt:img.getAttribute('alt')||'动态图片'});});
+  doc.querySelectorAll('img').forEach(img=>{const url=img.getAttribute('src')||'';if(isHttpMediaUrl(url)&&!images.some(x=>x.url===url))images.push({url,alt:img.getAttribute('alt')||'动态图片'});});
  }catch(error){}
  (Array.isArray(post.attachments)?post.attachments:[]).forEach(file=>{
   const url=String(file.url||'');const type=String(file.type||file.mime_type||'');
-  if(/^image\\//i.test(type)&&/^https?:\\/\\//i.test(url)&&!images.some(x=>x.url===url))images.push({url,alt:file.name||'动态图片'});
+  if(type.toLowerCase().startsWith('image/')&&isHttpMediaUrl(url)&&!images.some(x=>x.url===url))images.push({url,alt:file.name||'动态图片'});
  });
  if(!images.length)return '';
  const visible=images.slice(0,4);
