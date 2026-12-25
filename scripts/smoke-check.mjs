@@ -66,8 +66,8 @@ for (const [path, route] of Object.entries(routePages)) {
   const html = read('../' + path);
   assert.ok(html.includes('<base href="../">'), `${path}: missing root asset base`);
   assert.ok(html.includes(`data-admin-page="${route}"`), `${path}: incorrect route identity`);
-  assert.ok(html.includes('site.js?v=23'), `${path}: stale JS cache token`);
-  assert.ok(html.includes('site.css?v=23'), `${path}: stale CSS cache token`);
+  assert.ok(html.includes('site.js?v=24'), `${path}: stale JS cache token`);
+  assert.ok(html.includes('site.css?v=24'), `${path}: stale CSS cache token`);
 }
 const manifest = JSON.parse(read('../manifest.webmanifest'));
 assert.equal(manifest.name, 'UL’s Blog — Personal Digital Portal');
@@ -79,8 +79,8 @@ assert.ok(app.includes("conversation-files"), 'private conversation attachment u
 assert.ok(app.includes("service_cases"), 'service case client binding missing');
 const rootHtml = read('../index.html');
 assert.ok(rootHtml.includes('manifest.webmanifest'), 'PWA manifest is not linked from the site root');
-assert.ok(rootHtml.includes('site.js?v=23'), 'root JavaScript cache token is stale');
-assert.ok(rootHtml.includes('site.css?v=23'), 'root CSS cache token is stale');
+assert.ok(rootHtml.includes('site.js?v=24'), 'root JavaScript cache token is stale');
+assert.ok(rootHtml.includes('site.css?v=24'), 'root CSS cache token is stale');
 const schema = read('../supabase/sql/site_editor_drafts.sql');
 assert.ok(schema.includes('enable row level security'), 'RLS not enabled in schema reference');
 assert.ok(schema.includes('drafts_select_own'), 'private read policy missing');
