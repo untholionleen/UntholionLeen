@@ -24,7 +24,7 @@ function ensureSupabaseClient(){
 }
 const $=s=>document.querySelector(s);
 const names={home:'首页',thoughts:'思想',education:'教育',culture:'文化',affairs:'综合事务',library:'图书馆',messages:'消息',notifications:'通知',oa:'管理后台',downloads:'下载中心'};
-let activeConversationId=null,activeConversationChannel=null,postViewObserver=null;let managedPosts=[],sitePages=[],trashedPages=[],siteBrand={name:'UL’s Blog',logoUrl:'./assets/ul-mark.svg?v=8',splashScale:2,splashDuration:2},currentPage=null,pageListPage=1,pageListSize=5,pageEditorBlocks=[],contentChannel=null,lastContentSync=0,contentRefreshPromise=null;let currentView='home',currentUser=null,currentRole='guest',posts=[],publicDates=[],publicAwards=[],adminDates=[],adminAwards=[],homePhotoUrl='',homeProfile={name:'吴兆宇',englishName:'Untholion Leen',motto:'一份爱，一生情',intro:'文名言自才，号玉兰居士，广东南澳人。',bio:'关注细胞生物学、合成生物学与制药工程相关学习，也持续整理传统文化、科研资料与个人项目。',quote:'学道知山泮水，惟以知为先，方从归之道。',education:[{period:'2025.09 — 至今',school:'天津仁爱学院',detail:'能源与化工学院 · 制药工程'},{period:'2022.09 — 2025.06',school:'汕头金南实验学校',detail:'中学阶段'},{period:'2019.09 — 2022.06',school:'汕头市广大实验学校',detail:'中学阶段'},{period:'2013.09 — 2019.06',school:'后宅镇中心小学',detail:'小学阶段'}]},socialLinks=[{platform:'github',name:'GitHub',url:'https://github.com/untholionleen',icon_url:'',is_public:true}],toastTimer,authTab='signin',reauthenticatedAt=0,reauthNonce='',reauthPending=false,magicSent=false,recoveryDialogOpened=false,recoveryMode='recovery';
+let activeConversationId=null,activeConversationChannel=null,postViewObserver=null;let managedPosts=[],sitePages=[],trashedPages=[],siteBrand={name:'UL’s Blog',logoUrl:'./assets/ul-mark.svg?v=30',splashScale:2,splashDuration:2},currentPage=null,pageListPage=1,pageListSize=5,pageEditorBlocks=[],contentChannel=null,lastContentSync=0,contentRefreshPromise=null;let currentView='home',currentUser=null,currentRole='guest',posts=[],publicDates=[],publicAwards=[],adminDates=[],adminAwards=[],homePhotoUrl='',homeProfile={name:'吴兆宇',englishName:'Untholion Leen',motto:'一份爱，一生情',intro:'文名言自才，号玉兰居士，广东南澳人。',bio:'关注细胞生物学、合成生物学与制药工程相关学习，也持续整理传统文化、科研资料与个人项目。',quote:'学道知山泮水，惟以知为先，方从归之道。',education:[{period:'2025.09 — 至今',school:'天津仁爱学院',detail:'能源与化工学院 · 制药工程'},{period:'2022.09 — 2025.06',school:'汕头金南实验学校',detail:'中学阶段'},{period:'2019.09 — 2022.06',school:'汕头市广大实验学校',detail:'中学阶段'},{period:'2013.09 — 2019.06',school:'后宅镇中心小学',detail:'小学阶段'}]},socialLinks=[{platform:'github',name:'GitHub',url:'https://github.com/untholionleen',icon_url:'',is_public:true}],toastTimer,authTab='signin',reauthenticatedAt=0,reauthNonce='',reauthPending=false,magicSent=false,recoveryDialogOpened=false,recoveryMode='recovery';
 const say=(msg)=>{const el=$('#toast');el.textContent=msg;el.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),2800)};
 const escapeHTML=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const dateText=s=>{if(!s)return'';const d=new Date(s+'T00:00:00');return Number.isNaN(d.getTime())?s:new Intl.DateTimeFormat('zh-CN',{year:'numeric',month:'2-digit',day:'2-digit'}).format(d)};
@@ -169,15 +169,32 @@ function wireRichEditor(key){
   const imageItems=[...(clipboard.items||[])].filter(item=>item.kind==='file'&&/^image\\//i.test(item.type));
   let files=imageItems.map(item=>item.getAsFile()).filter(Boolean);
   if(!files.length)files=[...(clipboard.files||[])].filter(file=>/^image\\//i.test(file.type));
-  if(!files.length)return;
+  const html=clipboard.getData('text/html')||'';
+  const htmlDoc=html?new DOMParser().parseFromString(html,'text/html'):null;
+  const imageSources=htmlDoc?[...htmlDoc.querySelectorAll('img')].map(img=>img.getAttribute('src')||img.getAttribute('data-src')||'').filter(src=>/^data:image\\//i.test(src)||/^https?:\\/\\//i.test(src)):[];
+  if(!imageSources.length&&!files.length)return;
   event.preventDefault();
-  for(const source of files){
+  say('正在处理剪贴板图片…');
+  const queue=files.length?files:imageSources;
+  for(const source of queue){
    try{
-    const ext=source.type==='image/jpeg'?'jpg':(source.type.split('/')[1]||'png').replace(/[^a-z0-9]/gi,'');
-    const file=source.name?source:new File([source],'pasted-image-'+Date.now()+'.'+ext,{type:source.type||'image/png'});
+    let file=source;
+    if(typeof source==='string'){
+     let response;
+     try{response=await fetch(source,{mode:'cors',credentials:'omit'});}
+     catch(error){throw new Error('网页未允许读取原图，请将图片另存为后再拖入编辑器。');}
+     if(!response.ok)throw new Error('无法读取剪贴板中的图片源（HTTP '+response.status+'）');
+     const blob=await response.blob();
+     if(!blob.type.startsWith('image/'))throw new Error('剪贴板内容不是可识别的图片');
+     const ext=blob.type==='image/jpeg'?'jpg':(blob.type.split('/')[1]||'png').replace(/[^a-z0-9]/gi,'');
+     file=new File([blob],'clipboard-image-'+Date.now()+'.'+ext,{type:blob.type});
+    }else if(!file.name){
+     const ext=file.type==='image/jpeg'?'jpg':(file.type.split('/')[1]||'png').replace(/[^a-z0-9]/gi,'');
+     file=new File([file],'clipboard-image-'+Date.now()+'.'+ext,{type:file.type||'image/png'});
+    }
     await uploadPostAsset(file,key,true);
-    say('剪贴板图片已上传并插入正文');
-   }catch(error){say('剪贴板图片上传失败：'+error.message);}
+    say('图片已上传并插入正文');
+   }catch(error){say('剪贴板图片上传失败：'+(error?.message||'未知错误'));}
   }
  });
  editor.addEventListener('dragover',event=>{if([...((event.dataTransfer&&event.dataTransfer.items)||[])].some(item=>item.kind==='file'&&/^image\\//i.test(item.type)))event.preventDefault();});
@@ -242,7 +259,7 @@ function renderPostMediaPreview(post){
 function postCard(p){
  const slug=p.section||p.category||'home',section=postSectionName(slug);
  const source=postPlainText(p.content_html||p.body||''),excerpt=source.length>260?source.slice(0,260).trim()+'…':source;
- const stamp=p.published_at||p.created_at,authorName=p.author?.display_name||p.author?.username||'UL 用户',username=p.author?.username||'user',avatar=p.author?.avatar_url||'./assets/ul-mark.svg?v=8';
+ const stamp=p.published_at||p.created_at,authorName=p.author?.display_name||p.author?.username||'UL 用户',username=p.author?.username||'user',avatar=p.author?.avatar_url||'./assets/ul-mark.svg?v=30';
  const mediaCount=(Array.isArray(p.attachments)?p.attachments.length:0)+(p.content_html?.match(/<img\\b/gi)||[]).length;
  return '<article class="post post-clickable" data-post-card="'+escapeHTML(p.id)+'" data-view-count="'+(Number(p.view_count)||0)+'"><img class="avatar" src="'+escapeHTML(avatar)+'" alt="'+escapeHTML(authorName)+'"><div class="post-content"><div class="post-meta"><strong>'+escapeHTML(authorName)+'</strong><small><button type="button" class="text-link" data-open-user="'+escapeHTML(p.author_id)+'">@'+escapeHTML(username)+'</button> · <time datetime="'+escapeHTML(stamp||'')+'">'+escapeHTML(postTimeLabel(stamp))+'</time></small></div><div class="post-category">'+escapeHTML(section)+'</div>'+(p.title?'<h3><a class="post-title-link" href="#post-'+escapeHTML(p.id)+'" data-open-post="'+escapeHTML(p.id)+'">'+escapeHTML(p.title)+'</a></h3>':'')+'<div class="post-excerpt">'+escapeHTML(excerpt||'打开文章查看完整内容。')+'</div>'+renderPostMediaPreview(p)+(mediaCount?'<small class="post-media-count">含 '+mediaCount+' 个图片或附件</small>':'')+'<div class="post-metrics" aria-label="动态数据"><span data-post-metric="views">浏览 '+metricText(p.view_count)+'</span><span>评论 '+metricText(p.reply_count)+'</span><span>转发 '+metricText(p.repost_count)+'</span><span>喜欢 '+metricText(p.like_count)+'</span></div><div class="post-foot"><button type="button" data-like="'+escapeHTML(p.id)+'" data-count="'+(Number(p.like_count)||0)+'">赞 '+metricText(p.like_count)+'</button><button type="button" data-repost="'+escapeHTML(p.id)+'" data-count="'+(Number(p.repost_count)||0)+'">转发 '+metricText(p.repost_count)+'</button><button type="button" data-bookmark="'+escapeHTML(p.id)+'">收藏</button><button type="button" data-open-post="'+escapeHTML(p.id)+'">评论 / 阅读 →</button><button type="button" data-share="'+escapeHTML(p.id)+'">分享链接</button></div></div></article>';
 }
@@ -443,7 +460,7 @@ function renderAdminPageMarkup(page){
  };
  const content=selected==='dashboard'?renderAdminDashboardMarkup():selected==='homepage'?renderAdminHomeHubMarkup():selected==='cases'?serviceCaseAdminMarkup():selected==='reviews'?reviewTaskAdminMarkup():selected==='accounts'?adminUsersMarkup():selected==='messages'?adminMessagesMarkup():selected==='system'?systemAdminMarkup():(ids[selected]||[]).map(id=>doc.getElementById(id)?.outerHTML||'').join('')||'<section class="content-block"><h2>系统与安全</h2><p>检查账户认证、RLS、存储桶、备份和部署状态。</p></section>';
  const item=adminPages[selected];
- return '<div class="admin-workspace"><aside class="admin-sidebar"><a class="admin-brand" href="./admin/index.html#oa"><img class="admin-ul-mark" src="./assets/ul-mark.svg?v=8" alt="UL"><span><b>UL’s Blog</b><small>综合办公管理平台</small></span></a><nav class="admin-main-nav" aria-label="管理功能">'+adminNavMarkup(selected)+'</nav><a class="admin-back-link" href="./index.html#home">← 返回用户端</a></aside><main class="admin-main"><header class="admin-page-header"><div><span class="eyebrow">ADMINISTRATION</span><h1>'+escapeHTML(item.title)+'</h1><p>'+escapeHTML(item.subtitle)+'</p></div><span class="admin-user-pill">'+escapeHTML(currentUser?.email||'已登录管理员')+'</span></header>'+content+'</main></div>';
+ return '<div class="admin-workspace"><aside class="admin-sidebar"><a class="admin-brand" href="./admin/index.html#oa"><img class="admin-ul-mark" src="./assets/ul-mark.svg?v=30" alt="UL"><span><b>UL’s Blog</b><small>综合办公管理平台</small></span></a><nav class="admin-main-nav" aria-label="管理功能">'+adminNavMarkup(selected)+'</nav><a class="admin-back-link" href="./index.html#home">← 返回用户端</a></aside><main class="admin-main"><header class="admin-page-header"><div><span class="eyebrow">ADMINISTRATION</span><h1>'+escapeHTML(item.title)+'</h1><p>'+escapeHTML(item.subtitle)+'</p></div><span class="admin-user-pill">'+escapeHTML(currentUser?.email||'已登录管理员')+'</span></header>'+content+'</main></div>';
 }
 
 
@@ -824,7 +841,7 @@ async function render(){
  else {
   const page=sitePages.find(p=>p.slug===currentView&&p.is_public&&p.status==='published'&&!p.deleted_at);
   const list=page?postsForPage(page):posts.filter(p=>p.section===currentView||p.category===currentView);
-  timeline.innerHTML=page?pageMarkup(page):intro(currentView)+(list.length?list.map(postCard).join(''):'<div class="empty-state"><img class="empty-mark" src="./assets/ul-mark.svg?v=8" alt="UL"><h2>这里还没有公开记录。</h2><p>登录后可以在这个板块发布第一条内容。</p></div>');
+  timeline.innerHTML=page?pageMarkup(page):intro(currentView)+(list.length?list.map(postCard).join(''):'<div class="empty-state"><img class="empty-mark" src="./assets/ul-mark.svg?v=30" alt="UL"><h2>这里还没有公开记录。</h2><p>登录后可以在这个板块发布第一条内容。</p></div>');
  }
  wireButtons();
 }
@@ -1171,7 +1188,7 @@ function wireSitePageManager(){
   }catch(error){say('保存失败：'+error.message);}
  };
  renderPageAdminList();
-}function brandAdminMarkup(){return '<form id="brand-form" class="social-editor"><div class="brand-logo-lock" style="display:flex;align-items:center;gap:18px;padding:16px;border:1px solid var(--line);border-radius:14px;background:#101010;color:#fff"><div style="flex:1"><b>站点 LOGO（固定保护）</b><p>当前 LOGO 沿用现有配置，仅供预览。本页面不提供替换、上传或修改入口。</p><small>图形、颜色、比例、图片文件与当前图片地址均保持原样。</small></div><img src="./assets/ul-mark.svg?v=8" alt="当前 UL LOGO" style="width:88px;height:88px;object-fit:contain"></div><label>网站名称<input id="brand-name" maxlength="80" value="'+escapeHTML(siteBrand.name||'UL’s Blog')+'"></label><label>网站简介 / 分享摘要<input id="brand-description" maxlength="240" value="'+escapeHTML(siteBrand.description||'个人综合数字门户，记录学习、文化、项目与知识资源。')+'"></label><label>启动动画放大倍率<select id="brand-splash-scale"><option value="1.5">150%</option><option value="2">200%</option><option value="2.5">250%</option><option value="3">300%</option></select></label><label>启动动画总时长<select id="brand-splash-duration"><option value="1.5">1.5 秒</option><option value="2">2 秒（停留约 1 秒 + 放大约 1 秒）</option><option value="2.5">2.5 秒</option><option value="3">3 秒</option></select></label><div class="form-actions"><button class="pill-white" type="submit">保存品牌设置</button></div><p class="form-note">LOGO 已锁定保护。这里只维护站点文字与启动动画参数，不会更改现有 LOGO 配置。</p></form>';}function mediaAdminMarkup(){return '<form id="media-upload-form" class="social-editor"><label>资源名称<input id="media-title" maxlength="160" required placeholder="例如：项目封面图"></label><label>资源说明（可选）<textarea id="media-caption" rows="2" maxlength="500" placeholder="简单介绍文件内容、版本或来源"></textarea></label><label>选择文件<input id="media-file" type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,audio/mpeg,audio/mp4,audio/ogg,application/pdf,application/zip,application/x-zip-compressed"></label><label class="inline-check"><input id="media-public" type="checkbox" checked> 生成公开分享链接</label><div class="form-actions"><button class="pill-white" type="submit">上传并生成链接</button></div></form><div id="media-admin-list"></div>';}
+}function brandAdminMarkup(){return '<form id="brand-form" class="social-editor"><div class="brand-logo-lock" style="display:flex;align-items:center;gap:18px;padding:16px;border:1px solid var(--line);border-radius:14px;background:#101010;color:#fff"><div style="flex:1"><b>站点 LOGO（固定保护）</b><p>当前 LOGO 沿用现有配置，仅供预览。本页面不提供替换、上传或修改入口。</p><small>图形、颜色、比例、图片文件与当前图片地址均保持原样。</small></div><img src="./assets/ul-mark.svg?v=30" alt="当前 UL LOGO" style="width:88px;height:88px;object-fit:contain"></div><label>网站名称<input id="brand-name" maxlength="80" value="'+escapeHTML(siteBrand.name||'UL’s Blog')+'"></label><label>网站简介 / 分享摘要<input id="brand-description" maxlength="240" value="'+escapeHTML(siteBrand.description||'个人综合数字门户，记录学习、文化、项目与知识资源。')+'"></label><label>启动动画放大倍率<select id="brand-splash-scale"><option value="1.5">150%</option><option value="2">200%</option><option value="2.5">250%</option><option value="3">300%</option></select></label><label>启动动画总时长<select id="brand-splash-duration"><option value="1.5">1.5 秒</option><option value="2">2 秒（停留约 1 秒 + 放大约 1 秒）</option><option value="2.5">2.5 秒</option><option value="3">3 秒</option></select></label><div class="form-actions"><button class="pill-white" type="submit">保存品牌设置</button></div><p class="form-note">LOGO 已锁定保护。这里只维护站点文字与启动动画参数，不会更改现有 LOGO 配置。</p></form>';}function mediaAdminMarkup(){return '<form id="media-upload-form" class="social-editor"><label>资源名称<input id="media-title" maxlength="160" required placeholder="例如：项目封面图"></label><label>资源说明（可选）<textarea id="media-caption" rows="2" maxlength="500" placeholder="简单介绍文件内容、版本或来源"></textarea></label><label>选择文件<input id="media-file" type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,audio/mpeg,audio/mp4,audio/ogg,application/pdf,application/zip,application/x-zip-compressed"></label><label class="inline-check"><input id="media-public" type="checkbox" checked> 生成公开分享链接</label><div class="form-actions"><button class="pill-white" type="submit">上传并生成链接</button></div></form><div id="media-admin-list"></div>';}
 async function mediaAdminMarkup(){return '<form id="media-upload-form" class="social-editor"><label>资源名称<input id="media-title" maxlength="160" required placeholder="例如：项目封面图"></label><label>选择文件<input id="media-file" type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,audio/mpeg,audio/mp4,audio/ogg,application/pdf,application/zip,application/x-zip-compressed,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.openxmlformats-officedocument.presentationml.presentation,application/msword,application/vnd.ms-excel,application/vnd.ms-powerpoint,text/plain,text/csv"></label><label>资源说明<input id="media-caption" maxlength="300" placeholder="可选说明"></label><label class="inline-check"><input id="media-public" type="checkbox" checked> 生成公开分享短链接（任何获得链接的人都可访问）</label><div class="form-actions"><button class="pill-white" type="submit">上传并生成分享链接</button></div></form><div id="media-admin-list"></div>'; }
 async function wireMediaManager(){
  const form=$('#media-upload-form');if(!form)return;const list=$('#media-admin-list');
@@ -1304,7 +1321,7 @@ async function loadSideData(){
   document.querySelector('meta[name="description"]')?.setAttribute('content',desc);
   document.querySelector('meta[property="og:title"]')?.setAttribute('content',siteBrand.name||'UL’s Blog');
   document.querySelector('meta[property="og:description"]')?.setAttribute('content',desc);
-  siteBrand.logoUrl='./assets/ul-mark.svg?v=8';
+  siteBrand.logoUrl='./assets/ul-mark.svg?v=30';
   document.documentElement.style.setProperty('--splash-scale',String(Math.min(4,Math.max(1,Number(siteBrand.splashScale)||2))));
   document.documentElement.style.setProperty('--splash-duration',Math.min(5,Math.max(1,Number(siteBrand.splashDuration)||2))+'s');
  }

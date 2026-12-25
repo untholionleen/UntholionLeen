@@ -338,7 +338,7 @@ body[data-admin-portal="true"] #timeline{width:100%!important;max-width:none!imp
 body[data-admin-portal="true"] .admin-workspace{display:grid;grid-template-columns:270px minmax(0,1fr);min-height:100vh;background:#050607;color:#f2f4f5}
 .admin-sidebar{position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:24px;padding:24px 16px;border-right:1px solid #24292d;background:#07090a}
 .admin-brand{display:flex;align-items:center;gap:12px;padding:4px 8px 20px;border-bottom:1px solid #24292d;color:#f4f6f8;text-decoration:none}
-.admin-ul-mark{width:42px;height:42px;display:grid;place-items:center;background:#fff;color:#050607;border-radius:13px;font-size:18px;font-weight:900;letter-spacing:-.09em}
+.admin-ul-mark{width:42px;height:42px;display:block;object-fit:contain;background:transparent;border:0;border-radius:0;flex:0 0 42px}
 .admin-brand b{display:block;font-size:15px}.admin-brand small{display:block;margin-top:3px;color:#858d95;font-size:11px}
 .admin-main-nav{display:grid;gap:6px;overflow-y:auto}
 .admin-nav-link{display:grid;gap:4px;padding:12px 13px;border:1px solid transparent;border-radius:11px;color:#dbe0e4;text-decoration:none;transition:background .16s,border-color .16s}
