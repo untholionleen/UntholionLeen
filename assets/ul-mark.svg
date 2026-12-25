@@ -1,6 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-labelledby="title desc">
 <title id="title">UL — UL’s Blog</title>
-<desc id="desc">Geometric white UL monogram with a connected U and angular L form.</desc>
-<path d="M205 255 V470 C205 594 292 675 416 675 C540 675 627 594 627 470 V255" fill="none" stroke="#fff" stroke-width="88" stroke-linecap="square" stroke-linejoin="round"/>
-<path d="M685 255 V515 L755 585 H835" fill="none" stroke="#fff" stroke-width="88" stroke-linecap="square" stroke-linejoin="bevel"/>
+<desc id="desc">Centered white UL monogram on a transparent background.</desc>
+<path d="M99.5,333.7 L99.5,572.4 L105.3,613.1 L115.5,643.7 L137.3,681.5 L164.9,710.6 L178.0,720.8 L199.9,733.9 L220.2,742.6 L255.2,751.4 L291.5,752.8 L332.3,744.1 L358.5,731.0 L396.3,701.9 L470.5,629.1 L490.9,604.4 L514.2,563.7 L522.9,531.6 L522.9,359.9 L456.0,408.0 L425.4,434.1 L425.4,566.6 L418.1,600.0 L402.1,626.2 L384.7,642.2 L364.3,653.9 L330.8,662.6 L293.0,662.6 L266.8,656.8 L249.3,649.5 L236.2,640.8 L215.9,620.4 L202.8,592.8 L198.4,568.0 L198.4,333.7 Z M662.6,268.3 L605.9,304.6 L557.8,341.0 L556.4,527.3 L553.5,547.7 L544.7,576.8 L531.6,602.9 L520.0,620.4 L488.0,658.2 L448.7,697.5 L383.2,754.3 L841.6,754.3 L923.1,668.4 L563.7,667.0 L575.3,653.9 L608.8,624.8 L637.9,592.8 L655.3,563.7 L661.2,544.7 Z" transform="translate(112 276) scale(.97) translate(-99.5 -268.3)" fill="#fff" fill-rule="evenodd"/>
 </svg>
