@@ -6,6 +6,12 @@ const required = [
   'index.html',
   'admin/index.html',
   'admin/homepage.html',
+  'admin/profile.html',
+  'admin/homepage-media.html',
+  'admin/dates.html',
+  'admin/awards.html',
+  'admin/social.html',
+  'admin/brand.html',
   'admin/pages.html',
   'admin/content.html',
   'admin/media.html',
@@ -28,10 +34,18 @@ assert.ok(app.includes("site_editor_drafts"), 'Supabase editor draft table bindi
 assert.ok(app.includes('await restorePageDraft()'), 'editor recovery hook missing');
 assert.ok(app.includes("location.href='./admin/index.html#oa'"), 'main site does not link to standalone admin');
 assert.ok(app.includes('https?:\\/\\/'), 'HTTP/HTTPS URL validation not found');
+assert.ok(app.includes("adminPageFiles={dashboard:'index',homepage:'homepage',profile:'profile'"), 'independent admin page routes missing');
+assert.ok(app.includes("if(imagePath&&!/^https?:\\/\\//i.test(imagePath)"), 'award image HTTP support missing');
 
 const routePages = {
   'admin/index.html': 'dashboard',
   'admin/homepage.html': 'homepage',
+  'admin/profile.html': 'profile',
+  'admin/homepage-media.html': 'homepageMedia',
+  'admin/dates.html': 'dates',
+  'admin/awards.html': 'awards',
+  'admin/social.html': 'social',
+  'admin/brand.html': 'brand',
   'admin/pages.html': 'pages',
   'admin/content.html': 'content',
   'admin/media.html': 'media',
