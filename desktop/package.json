@@ -2,7 +2,7 @@
   "name": "ulblog-desktop",
   "version": "2.0.0",
   "private": true,
-  "description": "UL’s Blog secure desktop shell for the hosted personal digital portal",
+  "description": "ULs Blog secure desktop shell for the hosted personal digital portal",
   "main": "main.cjs",
   "scripts": {
     "start": "electron .",
