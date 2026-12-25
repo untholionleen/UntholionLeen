@@ -30,7 +30,7 @@ const escapeHTML=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;'
 const dateText=s=>{if(!s)return'';const d=new Date(s+'T00:00:00');return Number.isNaN(d.getTime())?s:new Intl.DateTimeFormat('zh-CN',{year:'numeric',month:'2-digit',day:'2-digit'}).format(d)};
 const open=(id)=>$(id).showModal();
 const close=(id)=>$(id).close();
-function setView(view){if(view==='profile')view='home';if(/^media-[a-z0-9]{6,20}$/i.test(view)||/^post-[0-9a-f-]{36}$/i.test(view)){currentView=view;location.hash=view;$('#page-title').textContent=view.startsWith('media-')?'分享资源':'分享记录';render();window.scrollTo({top:0,behavior:'smooth'});return;}const page=sitePages.find(p=>p.slug===view&&p.is_public&&p.status==='published'&&!p.deleted_at);if(!names[view]&&!page)view='home';if(page&&page.page_type==='link'&&page.external_url){window.open(page.external_url,'_blank','noopener,noreferrer');return;}currentView=view;currentPage=page||null;location.hash=view;$('#page-title').textContent=names[view]||page?.title||'页面';document.querySelectorAll('[data-view]').forEach(a=>a.classList.toggle('active',a.dataset.view===view));render();window.scrollTo({top:0,behavior:'smooth'});}
+function setView(view){window.__ulBlogFlushPageDraft?.();if(view==='profile')view='home';if(/^media-[a-z0-9]{6,20}$/i.test(view)||/^post-[0-9a-f-]{36}$/i.test(view)){currentView=view;location.hash=view;$('#page-title').textContent=view.startsWith('media-')?'分享资源':'分享记录';render();window.scrollTo({top:0,behavior:'smooth'});return;}const page=sitePages.find(p=>p.slug===view&&p.is_public&&p.status==='published'&&!p.deleted_at);if(!names[view]&&!page)view='home';if(page&&page.page_type==='link'&&page.external_url){window.open(page.external_url,'_blank','noopener,noreferrer');return;}currentView=view;currentPage=page||null;location.hash=view;$('#page-title').textContent=names[view]||page?.title||'页面';document.querySelectorAll('[data-view]').forEach(a=>a.classList.toggle('active',a.dataset.view===view));render();window.scrollTo({top:0,behavior:'smooth'});}
 async function copyLink(url){const target=new URL(url,location.href).href;try{if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(target);say('链接已复制到剪贴板');}else window.prompt('复制此链接：',target);}catch(error){say('复制失败：'+error.message);}}
 function shareEndpoint(kind,params){
  const url=new URL(CONFIG.url+'/functions/v1/share');
@@ -271,19 +271,55 @@ function downloadsMarkup(){
  return '<header class="feed-header"><h1>下载中心</h1><p>办公软件、科研工具、创作工具、游戏与模组，以及个人授权分享资源。每个分类都有独立分页，资源条目由管理员在管理后台维护。</p></header><section class="content-block"><div class="section-heading"><h2>资源分类</h2><span class="muted">'+categories.length+' 个已公开分类</span></div><div class="section-links download-category-grid">'+(cards||'<p class="muted">当前还没有已公开分类。管理员可在“管理后台 → 网站结构与分页管理”中新增栏目，并将父级选择为“下载中心”。</p>')+'</div></section><section class="content-block"><h2>下载与安全说明</h2><p>资源页面应标注官方来源、版本、平台、文件大小、校验值和再分发许可。仅公开官方安装包、可信镜像或站点所有者具有合法分发权的文件。</p><p class="muted">不提供未经授权的商业软件、游戏本体、付费数据库镜像或绕过版权保护的下载。</p></section>';
 }
 
-async function render(){const timeline=$('#timeline');if(!db){timeline.innerHTML=currentView==='home'?homeMarkup():'<div class="empty-state"><h2>此页面暂时无法连接</h2><p>主页仍可浏览；账户、发布和实时数据服务暂不可用。</p></div>';return}
+
+function buildAdminSectionsMarkup(){return '<div class="empty-state"><h2>管理后台</h2><p>此区域仅对站点所有者和获授权管理员开放。</p><button class="pill-white" id="oa-login">登录 / 注册</button></div>';return}timeline.innerHTML='<header class="feed-header"><h1>管理后台</h1><p>独立管理工作区 · 内容编辑、页面结构、媒体和账户安全。</p><a class="pill-outline" href="./index.html#home">返回用户端</a></header>'+
+ '<nav class="admin-section-nav" aria-label="管理后台功能导航"><a href="#admin-home-profile">首页资料</a><a href="#admin-home-media">首页图片</a><a href="#admin-dates">日历倒计时</a><a href="#admin-awards">荣誉证书</a><a href="#admin-social">社交账号</a><a href="#admin-pages">网站结构</a><a href="#admin-brand">品牌设置</a><a href="#admin-media">媒体资源</a><a href="#admin-posts">文章发布</a><a href="#admin-account">账户安全</a></nav>'+
+'<section class="content-block" id="admin-home-profile"><h2>首页个人资料</h2><p>修改首页姓名、介绍、个人格言和教育经历。</p>'+profileAdminMarkup()+'</section>'+
+'<section class="content-block" id="admin-home-media"><div class="section-heading"><div><span class="eyebrow">HOMEPAGE MEDIA</span><h2>首页照片管理</h2></div></div><div class="oa-photo-preview" id="home-photo-preview"><span>尚未上传首页照片</span></div><label class="upload-control">选择首页合照<input id="home-photo-upload" type="file" accept="image/jpeg,image/png,image/webp"></label><p class="form-note">JPG / PNG / WebP，最大 5 MB。上传到公开空间后，所有访客都可看到。</p></section>'+
+'<section class="content-block" id="admin-dates"><div class="section-heading"><div><span class="eyebrow">IMPORTANT DATES</span><h2>重要日期与倒计时</h2></div><button class="pill-outline" id="date-add">新增日期</button></div><div id="date-admin-list">'+dateAdminListMarkup()+'</div>'+dateEditorMarkup()+'</section>'+
+'<section class="content-block" id="admin-awards"><div class="section-heading"><div><span class="eyebrow">HONORS & AWARDS</span><h2>荣誉证书与成长记录</h2></div><button class="pill-outline" id="award-add">新增荣誉</button></div><div id="award-admin-list">'+awardAdminListMarkup()+'</div>'+awardEditorMarkup()+'</section>'+
+'<section class="content-block" id="admin-social"><div class="section-heading"><div><span class="eyebrow">SOCIAL PROFILES</span><h2>社交平台管理</h2></div><button class="pill-outline" id="social-add">添加账号</button></div><div id="social-admin-list">'+socialAdminListMarkup()+'</div><form id="social-form" class="social-editor hidden"><input type="hidden" id="social-index"><label>平台<select id="social-platform"><option value="github">GitHub</option><option value="telegram">Telegram</option><option value="wechat">WeChat</option><option value="weibo">Weibo</option><option value="douyin">抖音 / TikTok</option><option value="bilibili">Bilibili</option><option value="xiaohongshu">小红书</option></select></label><label>显示名称<input id="social-name" required maxlength="40" placeholder="例如：GitHub · Untholionleen"></label><label>主页链接 / 联系地址<input id="social-url" required maxlength="500" placeholder="https://… 或 http://…"></label><label>图标图片地址（可留空）<input id="social-icon" maxlength="500" placeholder="https://…/icon.png"></label><label>或上传平台图标<input id="social-icon-file" type="file" accept="image/png,image/jpeg,image/webp,image/avif"></label><label>排序数字<input id="social-order" type="number" value="10" min="0" max="999"></label><label class="inline-check"><input id="social-public" type="checkbox" checked> 在首页公开展示</label><div class="form-actions"><button class="pill-white" type="submit">保存账号</button><button class="pill-outline" type="button" id="social-cancel">取消</button></div></form></section>'+
+'<section class="content-block" id="admin-pages"><h2>网站结构与分页管理</h2><p>新增栏目、嵌套子页面、内部页面、外部链接和内容区块；公开后自动出现在导航与网站地图。</p>'+pageAdminMarkup()+'</section>'+'<section class="content-block" id="admin-brand"><h2>站点品牌设置</h2>'+brandAdminMarkup()+'</section>'+'<section class="content-block" id="admin-media"><h2>媒体资源库</h2><p>上传图片、视频、音频、PDF、压缩包等文件，生成可嵌入页面的 HTTP/HTTPS 地址。</p>'+mediaAdminMarkup()+'</section>'+'<section class="content-block" id="admin-posts"><h2>文章与发布内容管理</h2><p>集中查看已发布文章和草稿，可编辑正文、调整栏目、切换公开状态、撤回或删除。</p>'+postAdminMarkup()+'</section>'+'<section class="content-block" id="admin-account"><h2>内容与账户</h2><button class="pill-white" id="oa-compose">新建记录</button> <button class="pill-outline" id="oa-security">账户安全</button> <button class="pill-outline" id="oa-invite">邀请成员</button></section>';}
+const adminPages={
+ dashboard:{title:'管理总览',subtitle:'站点状态、待办事项与常用管理入口。'},
+ homepage:{title:'首页管理',subtitle:'个人资料、首页媒体、重要日期、荣誉、社交账号与品牌。'},
+ pages:{title:'网站结构与分页',subtitle:'栏目树、分页、外部链接、内容区块、检索与回收站。'},
+ content:{title:'文章与内容',subtitle:'文章撰写、富文本、附件、草稿、审核发布与撤回。'},
+ media:{title:'媒体与文件',subtitle:'图片、视频、音频、文档及分享资源管理。'},
+ accounts:{title:'账户与成员',subtitle:'邀请成员、账户安全与登录保护。'},
+ system:{title:'系统与安全',subtitle:'系统状态、数据保护、备份说明与安全边界。'}
+};
+function adminNavMarkup(active){
+ return Object.entries(adminPages).map(([key,item])=>'<a class="admin-nav-link '+(key===active?'active':'')+'" href="./admin/'+(key==='dashboard'?'index':key)+'.html#oa"><b>'+escapeHTML(item.title)+'</b><small>'+escapeHTML(item.subtitle)+'</small></a>').join('');
+}
+function renderAdminDashboardMarkup(){
+ const cards=Object.entries(adminPages).filter(([key])=>key!=='dashboard').map(([key,item])=>'<a class="admin-dashboard-card" href="./admin/'+(key==='dashboard'?'index':key)+'.html#oa"><span class="admin-card-kicker">MANAGEMENT</span><b>'+escapeHTML(item.title)+'</b><small>'+escapeHTML(item.subtitle)+'</small><span class="admin-card-action">进入管理 →</span></a>').join('');
+ return '<section class="admin-dashboard-welcome"><span class="eyebrow">UL’S BLOG · ADMIN WORKSPACE</span><h2>管理工作台</h2><p>从这里管理网站内容、页面结构、媒体资源与账户安全。修改内容不需要编写代码。</p></section><section class="admin-dashboard-grid">'+cards+'</section><section class="content-block admin-system-note"><h2>工作原则</h2><p>先保存草稿，再预览，确认后发布。页面编辑器采用本地与 Supabase 双重草稿保存；正式发布仍以数据库权限和审核状态为准。</p><p class="muted">当前静态站点托管于 GitHub Pages；Supabase 提供身份认证、数据库和存储服务。</p></section>';
+}
+function renderAdminPageMarkup(page){
+ const selected=adminPages[page]?page:'dashboard';
+ const doc=new DOMParser().parseFromString(buildAdminSectionsMarkup(),'text/html');
+ const dateSection=[...doc.querySelectorAll('section.content-block')].find(x=>x.querySelector('h2')?.textContent.includes('重要日期'));
+ const awardSection=[...doc.querySelectorAll('section.content-block')].find(x=>x.querySelector('h2')?.textContent.includes('荣誉证书'));
+ if(dateSection)dateSection.id='admin-dates';
+ if(awardSection)awardSection.id='admin-awards';
+ const ids={
+  homepage:['admin-home-profile','admin-home-media','admin-dates','admin-awards','admin-social','admin-brand'],
+  pages:['admin-pages'],
+  content:['admin-posts'],
+  media:['admin-media'],
+  accounts:['admin-account']
+ };
+ const content=selected==='dashboard'?renderAdminDashboardMarkup():(ids[selected]||[]).map(id=>doc.getElementById(id)?.outerHTML||'').join('')||'<section class="content-block"><h2>系统与安全</h2><p>检查账户认证、RLS、存储桶、备份和部署状态。</p><div class="admin-system-grid"><div><b>静态部署</b><p>GitHub Pages · GitHub Actions</p></div><div><b>数据服务</b><p>Supabase Auth · Postgres · Storage</p></div><div><b>草稿保护</b><p>浏览器本地暂存 + Supabase 私有草稿表</p></div><div><b>安全要求</b><p>RLS、最小权限、MFA、审计与恢复演练</p></div></div><p class="form-note">此处为配置检查入口；未完成的项目不会显示为“已通过”。</p></section>');
+ const item=adminPages[selected];
+ return '<div class="admin-workspace"><aside class="admin-sidebar"><a class="admin-brand" href="./admin/index.html#oa"><span class="admin-ul-mark">UL</span><span><b>UL’s Blog</b><small>管理工作区</small></span></a><nav class="admin-main-nav" aria-label="管理功能">'+adminNavMarkup(selected)+'</nav><a class="admin-back-link" href="./index.html#home">← 返回用户端</a></aside><main class="admin-main"><header class="admin-page-header"><div><span class="eyebrow">ADMINISTRATION</span><h1>'+escapeHTML(item.title)+'</h1><p>'+escapeHTML(item.subtitle)+'</p></div><span class="admin-user-pill">'+escapeHTML(currentUser?.email||'已登录管理员')+'</span></header>'+content+'</main></div>';
+}
+\nasync function render(){const timeline=$('#timeline');if(!db){timeline.innerHTML=currentView==='home'?homeMarkup():'<div class="empty-state"><h2>此页面暂时无法连接</h2><p>主页仍可浏览；账户、发布和实时数据服务暂不可用。</p></div>';return}
 if(currentView.startsWith('media-')){await renderSharedMedia(currentView.slice(6));}
 else if(currentView.startsWith('post-')){await renderSharedPost(currentView.slice(5));}
 else if(currentView==='home'){timeline.innerHTML=homeMarkup();}
 else if(currentView==='downloads'){timeline.innerHTML=downloadsMarkup();}
-else if(currentView==='oa'){if(!currentUser||!['owner','admin'].includes(currentRole)){timeline.innerHTML='<div class="empty-state"><h2>管理后台</h2><p>此区域仅对站点所有者和获授权管理员开放。</p><button class="pill-white" id="oa-login">登录 / 注册</button></div>';return}timeline.innerHTML='<header class="feed-header"><h1>管理后台</h1><p>独立管理工作区 · 内容编辑、页面结构、媒体和账户安全。</p><a class="pill-outline" href="./index.html#home">返回用户端</a></header>'+
- '<nav class="admin-section-nav" aria-label="管理后台功能导航"><a href="#admin-home-profile">首页资料</a><a href="#admin-home-media">首页图片</a><a href="#admin-dates">日历倒计时</a><a href="#admin-awards">荣誉证书</a><a href="#admin-social">社交账号</a><a href="#admin-pages">网站结构</a><a href="#admin-brand">品牌设置</a><a href="#admin-media">媒体资源</a><a href="#admin-posts">文章发布</a><a href="#admin-account">账户安全</a></nav>'+
-'<section class="content-block" id="admin-home-profile"><h2>首页个人资料</h2><p>修改首页姓名、介绍、个人格言和教育经历。</p>'+profileAdminMarkup()+'</section>'+
-'<section class="content-block" id="admin-home-media"><div class="section-heading"><div><span class="eyebrow">HOMEPAGE MEDIA</span><h2>首页照片管理</h2></div></div><div class="oa-photo-preview" id="home-photo-preview"><span>尚未上传首页照片</span></div><label class="upload-control">选择首页合照<input id="home-photo-upload" type="file" accept="image/jpeg,image/png,image/webp"></label><p class="form-note">JPG / PNG / WebP，最大 5 MB。上传到公开空间后，所有访客都可看到。</p></section>'+
-'<section class="content-block"><div class="section-heading"><div><span class="eyebrow">IMPORTANT DATES</span><h2>重要日期与倒计时</h2></div><button class="pill-outline" id="date-add">新增日期</button></div><div id="date-admin-list">'+dateAdminListMarkup()+'</div>'+dateEditorMarkup()+'</section>'+
-'<section class="content-block"><div class="section-heading"><div><span class="eyebrow">HONORS & AWARDS</span><h2>荣誉证书与成长记录</h2></div><button class="pill-outline" id="award-add">新增荣誉</button></div><div id="award-admin-list">'+awardAdminListMarkup()+'</div>'+awardEditorMarkup()+'</section>'+
-'<section class="content-block" id="admin-social"><div class="section-heading"><div><span class="eyebrow">SOCIAL PROFILES</span><h2>社交平台管理</h2></div><button class="pill-outline" id="social-add">添加账号</button></div><div id="social-admin-list">'+socialAdminListMarkup()+'</div><form id="social-form" class="social-editor hidden"><input type="hidden" id="social-index"><label>平台<select id="social-platform"><option value="github">GitHub</option><option value="telegram">Telegram</option><option value="wechat">WeChat</option><option value="weibo">Weibo</option><option value="douyin">抖音 / TikTok</option><option value="bilibili">Bilibili</option><option value="xiaohongshu">小红书</option></select></label><label>显示名称<input id="social-name" required maxlength="40" placeholder="例如：GitHub · Untholionleen"></label><label>主页链接 / 联系地址<input id="social-url" required maxlength="500" placeholder="https://… 或 http://…"></label><label>图标图片地址（可留空）<input id="social-icon" maxlength="500" placeholder="https://…/icon.png"></label><label>或上传平台图标<input id="social-icon-file" type="file" accept="image/png,image/jpeg,image/webp,image/avif"></label><label>排序数字<input id="social-order" type="number" value="10" min="0" max="999"></label><label class="inline-check"><input id="social-public" type="checkbox" checked> 在首页公开展示</label><div class="form-actions"><button class="pill-white" type="submit">保存账号</button><button class="pill-outline" type="button" id="social-cancel">取消</button></div></form></section>'+
-'<section class="content-block" id="admin-pages"><h2>网站结构与分页管理</h2><p>新增栏目、嵌套子页面、内部页面、外部链接和内容区块；公开后自动出现在导航与网站地图。</p>'+pageAdminMarkup()+'</section>'+'<section class="content-block" id="admin-brand"><h2>站点品牌设置</h2>'+brandAdminMarkup()+'</section>'+'<section class="content-block" id="admin-media"><h2>媒体资源库</h2><p>上传图片、视频、音频、PDF、压缩包等文件，生成可嵌入页面的 HTTP/HTTPS 地址。</p>'+mediaAdminMarkup()+'</section>'+'<section class="content-block" id="admin-posts"><h2>文章与发布内容管理</h2><p>集中查看已发布文章和草稿，可编辑正文、调整栏目、切换公开状态、撤回或删除。</p>'+postAdminMarkup()+'</section>'+'<section class="content-block" id="admin-account"><h2>内容与账户</h2><button class="pill-white" id="oa-compose">新建记录</button> <button class="pill-outline" id="oa-security">账户安全</button> <button class="pill-outline" id="oa-invite">邀请成员</button></section>';}
+else if(currentView==='oa'){if(!currentUser||!['owner','admin'].includes(currentRole)){timeline.innerHTML='<div class="empty-state"><h2>管理后台</h2><p>此区域仅对站点所有者和获授权管理员开放。</p><button class="pill-white" id="oa-login">登录 / 注册</button></div>';return}timeline.innerHTML=renderAdminPageMarkup(document.body.dataset.adminPage||'dashboard');}
 else if(sitePages.some(p=>p.slug===currentView&&p.is_public&&p.status==='published'&&!p.deleted_at)){const page=sitePages.find(p=>p.slug===currentView&&p.is_public&&p.status==='published'&&!p.deleted_at);currentPage=page;timeline.innerHTML=pageMarkup(page);}
 else{const page=sitePages.find(p=>p.slug===currentView&&p.is_public&&p.status==='published'&&!p.deleted_at);const list=page?postsForPage(page):posts.filter(p=>p.section===currentView||p.category===currentView);timeline.innerHTML=page?pageMarkup(page):intro(currentView)+(list.length?list.map(postCard).join(''):'<div class="empty-state"><img class="empty-mark" src="./assets/ul-mark.svg?v=7" alt="UL"><h2>这里还没有公开记录。</h2><p>登录后可以在这个板块发布第一条内容。</p></div>');}
 wireButtons();}
@@ -435,7 +471,7 @@ function pageAdminMarkup(){
    <label>外部链接（HTTPS）<input id="page-url" type="url" placeholder="https://"></label>
    <label>封面图地址（HTTPS，可选）<input id="page-cover" type="url" placeholder="上传后粘贴媒体库链接"></label>
    <label>或上传封面图<input id="page-cover-file" type="file" accept="image/jpeg,image/png,image/webp,image/gif"></label>
-   <div class="form-note">页面内容使用下方区块搭建器。不执行自定义 HTML/JavaScript，避免内容注入。</div>
+   <div class="form-note">页面内容使用下方区块搭建器。不执行自定义 HTML/JavaScript，避免内容注入。</div><p id="page-draft-status" class="form-note" aria-live="polite">编辑时自动保存到本机，并同步到 Supabase 私有草稿区。</p>
    <div id="page-blocks-host">${pageBlockEditorMarkup()}</div>
    <div class="form-actions"><label class="inline-check"><input id="page-nav" type="checkbox" checked> 显示在主导航</label><label class="inline-check"><input id="page-public" type="checkbox"> 保存并公开发布</label></div>
    <div class="form-actions"><button class="pill-white" type="submit">保存页面</button><button class="pill-outline" type="button" id="page-cancel">取消</button></div>
@@ -444,14 +480,14 @@ function pageAdminMarkup(){
   <button class="pill-white" type="button" id="page-add">新增栏目 / 分页</button>
  </div>`;
 }
-function editPage(id){
+async function editPage(id){
  const p=sitePages.find(x=>x.id===id);if(!p)return;
  const form=$('#page-form');form.reset();$('#page-id').value=p.id;$('#page-title-input').value=p.title;$('#page-slug').value=p.slug;$('#page-slug').readOnly=true;
  $('#page-parent').value=p.parent_id||'';$('#page-type').value=p.page_type;$('#page-summary').value=p.summary||'';
  $('#page-url').value=p.external_url||'';$('#page-cover').value=p.cover_url||'';$('#page-icon').value=p.icon_url||'';$('#page-order')?.remove();
  $('#page-nav').checked=!!p.show_in_nav;$('#page-public').checked=!!p.is_public;
  pageEditorBlocks=Array.isArray(p.blocks)?JSON.parse(JSON.stringify(p.blocks)):[];
- $('#page-blocks-host').innerHTML=pageBlockEditorMarkup();form.classList.remove('hidden');form.scrollIntoView({behavior:'smooth',block:'start'});wirePageBlockEditor();
+ $('#page-blocks-host').innerHTML=pageBlockEditorMarkup();form.classList.remove('hidden');form.scrollIntoView({behavior:'smooth',block:'start'});wirePageBlockEditor();restorePageDraft();
 }
 function readPageBlocks(){
  return [...document.querySelectorAll('[data-block-row]')].map(row=>{
@@ -493,12 +529,72 @@ function wirePageBlockEditor(){
   wirePageBlockEditor();
  };
 }
+
+let pageDraftTimer=null,pageDraftLatest=null,pageDraftCloudBusy=false;
+function pageDraftKey(){return 'site-page:'+($('#page-id')?.value||'new');}
+function pageDraftLocalKey(key){return 'ulblog:'+String(currentUser?.id||'guest')+':'+key;}
+function readPageDraftSnapshot(){
+ const form=$('#page-form');if(!form)return null;
+ const fields={};form.querySelectorAll('input:not([type=file]),textarea,select').forEach(el=>{if(el.id)fields[el.id]=el.type==='checkbox'?el.checked:el.value;});
+ return {draftKey:pageDraftKey(),entityId:$('#page-id')?.value||null,fields,blocks:readPageBlocks(),updatedAt:new Date().toISOString()};
+}
+function persistPageDraftLocal(snapshot){
+ if(!snapshot)return;
+ try{localStorage.setItem(pageDraftLocalKey(snapshot.draftKey),JSON.stringify(snapshot));}catch(error){console.warn('Local page draft unavailable:',error);}
+ const status=$('#page-draft-status');if(status)status.textContent='本地草稿已保存 · 云端同步中…';
+}
+async function persistPageDraftCloud(snapshot){
+ if(!snapshot||!db||!currentUser)return false;
+ if(!['owner','admin'].includes(currentRole))return false;
+ pageDraftCloudBusy=true;
+ try{
+  const {error}=await db.from('site_editor_drafts').upsert({user_id:currentUser.id,draft_key:snapshot.draftKey,entity_type:'site_page',entity_id:snapshot.entityId,payload:{fields:snapshot.fields,blocks:snapshot.blocks},updated_at:snapshot.updatedAt},{onConflict:'user_id,draft_key'});
+  if(error)throw error;
+  const status=$('#page-draft-status');if(status)status.textContent='本地与云端草稿均已保存 · '+new Date(snapshot.updatedAt).toLocaleTimeString();
+  return true;
+ }catch(error){
+  console.warn('Cloud page draft sync failed:',error);
+  const status=$('#page-draft-status');if(status)status.textContent='本地草稿已保存 · 云端暂未同步（可稍后重试）';
+  return false;
+ }finally{pageDraftCloudBusy=false;}
+}
+function schedulePageDraftSave(){
+ const form=$('#page-form');if(!form||form.classList.contains('hidden'))return;
+ const snapshot=readPageDraftSnapshot();pageDraftLatest=snapshot;persistPageDraftLocal(snapshot);
+ clearTimeout(pageDraftTimer);pageDraftTimer=setTimeout(()=>persistPageDraftCloud(pageDraftLatest),1200);
+}
+function flushPageDraft(){
+ const form=$('#page-form');if(!form||form.classList.contains('hidden'))return;
+ const snapshot=readPageDraftSnapshot();pageDraftLatest=snapshot;persistPageDraftLocal(snapshot);clearTimeout(pageDraftTimer);
+ persistPageDraftCloud(snapshot);
+}
+window.__ulBlogFlushPageDraft=flushPageDraft;
+async function restorePageDraft(){
+ const form=$('#page-form');if(!form||form.classList.contains('hidden'))return;
+ const key=pageDraftKey(),localKey=pageDraftLocalKey(key);
+ let local=null,cloud=null;
+ try{local=JSON.parse(localStorage.getItem(localKey)||'null');}catch{}
+ if(db&&currentUser&&['owner','admin'].includes(currentRole)){
+  try{const {data,error}=await db.from('site_editor_drafts').select('payload,updated_at,entity_id').eq('user_id',currentUser.id).eq('draft_key',key).maybeSingle();if(!error&&data)cloud={draftKey:key,entityId:data.entity_id,fields:data.payload?.fields||{},blocks:data.payload?.blocks||[],updatedAt:data.updated_at};}catch(error){console.warn('Cloud draft restore unavailable:',error);}
+ }
+ const saved=cloud&&(!local||new Date(cloud.updatedAt)>new Date(local.updatedAt))?cloud:local;
+ if(!saved?.fields)return;
+ if(!confirm('发现页面「'+(saved.fields['page-title-input']||'未命名页面')+'」的未完成草稿，保存时间：'+new Date(saved.updatedAt).toLocaleString()+'。是否恢复？'))return;
+ Object.entries(saved.fields).forEach(([id,value])=>{const el=$('#'+id);if(el){if(el.type==='checkbox')el.checked=!!value;else el.value=value;}});
+ pageEditorBlocks=Array.isArray(saved.blocks)?saved.blocks:[];
+ $('#page-blocks-host').innerHTML=pageBlockEditorMarkup();form.classList.remove('hidden');wirePageBlockEditor();
+ const status=$('#page-draft-status');if(status)status.textContent=cloud&&saved===cloud?'已从 Supabase 云端恢复草稿':'已从本机恢复草稿';
+}
+async function clearPageDraft(key){
+ const draftKey=key||pageDraftKey();try{localStorage.removeItem(pageDraftLocalKey(draftKey));}catch{}
+ clearTimeout(pageDraftTimer);pageDraftLatest=null;
+ if(db&&currentUser){const {error}=await db.from('site_editor_drafts').delete().eq('user_id',currentUser.id).eq('draft_key',draftKey);if(error)console.warn('Cloud draft cleanup failed:',error);}
+}
 function wirePageDraftPersistence(){
  const form=$('#page-form');if(!form||form.dataset.draftWired==='yes')return;form.dataset.draftWired='yes';
- const key='ulblog-page-editor-draft';
- const capture=()=>{if(form.classList.contains('hidden'))return;const fields={};form.querySelectorAll('input:not([type=file]),textarea,select').forEach(el=>{if(el.id)fields[el.id]=el.type==='checkbox'?el.checked:el.value;});const blocks=readPageBlocks();try{localStorage.setItem(key,JSON.stringify({savedAt:new Date().toISOString(),fields,blocks}));}catch{}};
- form.addEventListener('input',capture);form.addEventListener('change',capture);
- try{const saved=JSON.parse(localStorage.getItem(key)||'null');if(saved&&saved.fields&&confirm('检测到未完成的页面编辑草稿（'+new Date(saved.savedAt).toLocaleString()+'）。是否恢复？')){Object.entries(saved.fields).forEach(([id,value])=>{const el=$('#'+id);if(el){if(el.type==='checkbox')el.checked=!!value;else el.value=value;}});pageEditorBlocks=Array.isArray(saved.blocks)?saved.blocks:[];$('#page-blocks-host').innerHTML=pageBlockEditorMarkup();form.classList.remove('hidden');wirePageBlockEditor();}else if(saved) localStorage.removeItem(key);}catch{}
+ form.addEventListener('input',schedulePageDraftSave);form.addEventListener('change',schedulePageDraftSave);
+ document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')flushPageDraft();});
+ window.addEventListener('pagehide',flushPageDraft);
 }
 function wireSitePageManager(){
  const form=$('#page-form');if(!form)return;
@@ -507,8 +603,8 @@ function wireSitePageManager(){
  if(size)size.onchange=()=>{pageListSize=size.value;pageListPage=1;renderPageAdminList();};
   const parentSearch=$('#page-parent-search'),parentSelect=$('#page-parent');
   if(parentSearch&&parentSelect)parentSearch.oninput=()=>{const q=parentSearch.value.trim().toLowerCase();[...parentSelect.options].forEach(o=>{if(!o.value)return;o.hidden=!!q&&!o.textContent.toLowerCase().includes(q)&&!o.parentElement.label.toLowerCase().includes(q);});[...parentSelect.querySelectorAll('optgroup')].forEach(g=>{g.hidden=[...g.options].every(o=>o.hidden);});};
- $('#page-add').onclick=()=>{form.reset();$('#page-id').value='';$('#page-cover').value='';$('#page-icon').value='';$('#page-public').checked=false;$('#page-slug').readOnly=true;$('#page-slug').value=nextPageSlug($('#page-parent').value||null);pageEditorBlocks=[];$('#page-blocks-host').innerHTML=pageBlockEditorMarkup();form.classList.remove('hidden');wirePageBlockEditor();form.scrollIntoView({behavior:'smooth',block:'start'});};$('#page-parent').onchange=()=>{if(!$('#page-id').value)$('#page-slug').value=nextPageSlug($('#page-parent').value||null);};
- $('#page-cancel').onclick=()=>{form.classList.add('hidden');try{localStorage.removeItem('ulblog-page-editor-draft');}catch{}};
+ $('#page-add').onclick=async()=>{form.reset();$('#page-id').value='';$('#page-cover').value='';$('#page-icon').value='';$('#page-public').checked=false;$('#page-slug').readOnly=true;$('#page-slug').value=nextPageSlug($('#page-parent').value||null);pageEditorBlocks=[];$('#page-blocks-host').innerHTML=pageBlockEditorMarkup();form.classList.remove('hidden');wirePageBlockEditor();form.scrollIntoView({behavior:'smooth',block:'start'});await restorePageDraft();};$('#page-parent').onchange=()=>{if(!$('#page-id').value)$('#page-slug').value=nextPageSlug($('#page-parent').value||null);};
+ $('#page-cancel').onclick=()=>{flushPageDraft();form.classList.add('hidden');say('编辑已收起，未完成内容保留为草稿。');};
  $('#page-icon-file').onchange=async()=>{
   const file=$('#page-icon-file').files?.[0];if(!file)return;
   if(file.size>2*1024*1024){say('导航图标最大 2 MB');$('#page-icon-file').value='';return;}
@@ -862,7 +958,7 @@ function init(){
  const splash=$('#splash');splash?.addEventListener('animationend',()=>$('#app')?.classList.remove('is-hidden'),{once:true});startSplashAnimation();render();
  setTimeout(()=>$('#app')?.classList.remove('is-hidden'),2600);
  document.querySelectorAll('[data-auth-tab]').forEach(b=>b.onclick=()=>setAuthTab(b.dataset.authTab));
- $('#auth-open').onclick=()=>currentUser?open('#settings-dialog'):open('#auth-dialog');$('#admin-open').onclick=()=>{location.href='./admin.html#oa';};
+ $('#auth-open').onclick=()=>currentUser?open('#settings-dialog'):open('#auth-dialog');$('#admin-open').onclick=()=>{location.href='./admin/index.html#oa';};
  $('#auth-form').onsubmit=authSubmit;$('#compose-open').onclick=()=>currentUser?open('#compose-dialog'):open('#auth-dialog');
  $('#compose-form').onsubmit=composeSubmit;wireRichEditor('compose');$('#invite-form').onsubmit=inviteSubmit;$('#reset-complete-form').onsubmit=recoverySubmit;
  $('#rail-account').onclick=()=>currentUser?open('#settings-dialog'):open('#auth-dialog');initSearch();securityHandlers();
