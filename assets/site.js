@@ -474,24 +474,36 @@ async function renderAdminAudit(){
 function wireAdminAudit(){if(!$('#audit-log-list')||!db)return;$('#audit-refresh')?.addEventListener('click',renderAdminAudit);renderAdminAudit();}
 async function renderAdminUsers(){
  const box=$('#admin-users-list'),grantsBox=$('#admin-grants-list');if(!box||!db)return;
- const [profilesResult,rolesResult,grantsResult]=await Promise.all([
+ const [profilesResult,rolesResult,grantsResult,authResult]=await Promise.all([
   db.from('profiles').select('id,display_name,username,bio,avatar_url').order('display_name').limit(250),
   db.from('site_roles').select('user_id,role').limit(250),
-  db.from('site_role_grants').select('id,user_id,module_slug,can_create,can_edit,can_publish,can_review,granted_by').limit(500)
+  db.from('site_role_grants').select('id,user_id,module_slug,can_create,can_edit,can_publish,can_review,granted_by').limit(500),
+  db.functions.invoke('admin-user-management',{body:{action:'list',page:1,perPage:100}})
  ]);
  if(profilesResult.error||rolesResult.error){box.innerHTML='<p class="error-text">账户目录读取失败：'+escapeHTML((profilesResult.error||rolesResult.error).message)+'</p>';return;}
  const roles=new Map((rolesResult.data||[]).map(x=>[x.user_id,x.role]));
+ const authUsers=new Map((authResult.data?.users||[]).map(x=>[x.id,x]));
  const options=currentRole==='owner'?['member','editor','reviewer','section_manager','auditor','admin']:['member','editor'];
- box.innerHTML=(profilesResult.data||[]).map(u=>{
-  const role=roles.get(u.id)||'member',locked=role==='owner'||u.id===currentUser.id;
-  return '<article class="user-admin-row"><div><b>'+escapeHTML(u.display_name||u.username||'未设置名称')+'</b><small>@'+escapeHTML(u.username||'未设置用户名')+'</small><code class="user-uuid">'+escapeHTML(u.id)+'</code><button type="button" class="copy-user-id" data-copy-user-id="'+escapeHTML(u.id)+'">复制用户 UUID</button></div><select data-user-role="'+escapeHTML(u.id)+'" '+(locked?'disabled':'')+'>'+[...new Set([role,...options])].map(x=>'<option value="'+x+'" '+(x===role?'selected':'')+'>'+x+'</option>').join('')+'</select><button type="button" data-user-role-save="'+escapeHTML(u.id)+'" '+(locked?'disabled':'')+'>保存角色</button></article>';
- }).join('')||'<p class="muted">还没有可显示的账户资料。</p>';
+ const authWarning=authResult.error?'<p class="form-note">认证账户状态暂不可读取：'+escapeHTML(authResult.error.message)+'。公开资料与角色仍可查看。</p>':'<p class="form-note">当前列出最近 100 个认证账户；停用采用可恢复的登录封禁，不删除历史业务记录。</p>';
+ box.innerHTML=authWarning+((profilesResult.data||[]).map(u=>{
+  const role=roles.get(u.id)||'member',locked=role==='owner'||u.id===currentUser.id,account=authUsers.get(u.id);
+  const suspended=!!(account?.banned_until&&new Date(account.banned_until).getTime()>Date.now());
+  const canManage=currentRole==='owner'?(role!=='owner'&&u.id!==currentUser.id):(['member','editor'].includes(role)&&u.id!==currentUser.id);
+  return '<article class="user-admin-row"><div><b>'+escapeHTML(u.display_name||u.username||'未设置名称')+'</b><small>@'+escapeHTML(u.username||'未设置用户名')+' · '+escapeHTML(account?.email||'认证邮箱暂不可用')+'</small><small>状态：'+(account?(suspended?'已停用':'正常'):'未匹配认证账户')+' · 最近登录：'+escapeHTML(account?.last_sign_in_at?new Date(account.last_sign_in_at).toLocaleString():'暂无记录')+'</small><code class="user-uuid">'+escapeHTML(u.id)+'</code><button type="button" class="copy-user-id" data-copy-user-id="'+escapeHTML(u.id)+'">复制用户 UUID</button></div><select data-user-role="'+escapeHTML(u.id)+'" '+(locked?'disabled':'')+'>'+[...new Set([role,...options])].map(x=>'<option value="'+x+'" '+(x===role?'selected':'')+'>'+x+'</option>').join('')+'</select><button type="button" data-user-role-save="'+escapeHTML(u.id)+'" '+(locked?'disabled':'')+'>保存角色</button>'+(account&&canManage?'<button type="button" data-account-toggle="'+escapeHTML(u.id)+'" data-account-action="'+(suspended?'restore':'suspend')+'">'+(suspended?'恢复账户':'停用账户')+'</button>':'')+'</article>';
+ }).join('')||'<p class="muted">还没有可显示的账户资料。</p>'));
  box.querySelectorAll('[data-copy-user-id]').forEach(b=>b.onclick=async()=>{try{await navigator.clipboard.writeText(b.dataset.copyUserId);say('用户 UUID 已复制');}catch(e){window.prompt('复制用户 UUID',b.dataset.copyUserId);}});
  box.querySelectorAll('[data-user-role-save]').forEach(b=>b.onclick=async()=>{
   const id=b.dataset.userRoleSave,role=box.querySelector('[data-user-role="'+id+'"]').value;b.disabled=true;
-  const {error}=await db.from('site_roles').update({role}).eq('user_id',id);
-  b.disabled=false;if(error)return say('角色调整失败：'+error.message);
+  const {data,error}=await db.from('site_roles').update({role}).eq('user_id',id).select('user_id').maybeSingle();
+  b.disabled=false;if(error)return say('角色调整失败：'+error.message);if(!data)return say('角色未变更：当前账户可能没有该项授权或角色记录不存在。');
   say('账户角色已更新');await renderAdminUsers();
+ });
+ box.querySelectorAll('[data-account-toggle]').forEach(b=>b.onclick=async()=>{
+  const action=b.dataset.accountAction,userId=b.dataset.accountToggle;
+  if(!confirm(action==='suspend'?'停用此账户？该用户将无法继续登录，但其历史事项、文件归属和审计记录会保留。':'恢复此账户的登录权限？'))return;
+  b.disabled=true;const {data,error}=await db.functions.invoke('admin-user-management',{body:{action,userId}});
+  b.disabled=false;if(error||!data?.ok)return say('账户状态调整失败：'+(error?.message||data?.error||'未知错误'));
+  say(action==='suspend'?'账户已停用':'账户已恢复');await renderAdminUsers();
  });
  if(grantsBox){
   if(currentRole!=='owner'){grantsBox.innerHTML='<p class="muted">只有 Owner 可以新增、修改或撤销业务域授权。当前账户可以查看已授权范围。</p>'+(grantsResult.data||[]).map(g=>'<p>'+escapeHTML(g.user_id.slice(0,8))+' · '+escapeHTML(g.module_slug)+' · '+(g.can_edit?'编辑 ':'')+(g.can_publish?'发布 ':'')+(g.can_review?'审核':'')+'</p>').join('');}
@@ -978,6 +990,7 @@ function wirePageDraftPersistence(){
 }
 function wireSitePageManager(){
  const form=$('#page-form');if(!form)return;
+ $('#page-revision-close')?.addEventListener('click',()=>$('#page-revision-dialog')?.close());
  const search=$('#page-search'),size=$('#page-page-size');
  if(search)search.oninput=()=>{pageListPage=1;renderPageAdminList();};
  if(size)size.onchange=()=>{pageListSize=size.value;pageListPage=1;renderPageAdminList();};
