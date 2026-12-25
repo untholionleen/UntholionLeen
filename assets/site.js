@@ -279,28 +279,53 @@ function buildAdminSectionsMarkup(){return '<header class="feed-header"><h1>管�
 '<section class="content-block" id="admin-awards"><div class="section-heading"><div><span class="eyebrow">HONORS & AWARDS</span><h2>荣誉证书与成长记录</h2></div><button class="pill-outline" id="award-add">新增荣誉</button></div><div id="award-admin-list">'+awardAdminListMarkup()+'</div>'+awardEditorMarkup()+'</section>'+
 '<section class="content-block" id="admin-social"><div class="section-heading"><div><span class="eyebrow">SOCIAL PROFILES</span><h2>社交平台管理</h2></div><button class="pill-outline" id="social-add">添加账号</button></div><div id="social-admin-list">'+socialAdminListMarkup()+'</div><form id="social-form" class="social-editor hidden"><input type="hidden" id="social-index"><label>平台<select id="social-platform"><option value="github">GitHub</option><option value="telegram">Telegram</option><option value="wechat">WeChat</option><option value="weibo">Weibo</option><option value="douyin">抖音 / TikTok</option><option value="bilibili">Bilibili</option><option value="xiaohongshu">小红书</option></select></label><label>显示名称<input id="social-name" required maxlength="40" placeholder="例如：GitHub · Untholionleen"></label><label>主页链接 / 联系地址<input id="social-url" required maxlength="500" placeholder="https://…"></label><label>图标图片地址（可留空）<input id="social-icon" maxlength="500" placeholder="https://…/icon.png"></label><label>或上传平台图标<input id="social-icon-file" type="file" accept="image/png,image/jpeg,image/webp,image/avif"></label><label>排序数字<input id="social-order" type="number" value="10" min="0" max="999"></label><label class="inline-check"><input id="social-public" type="checkbox" checked> 在首页公开展示</label><div class="form-actions"><button class="pill-white" type="submit">保存账号</button><button class="pill-outline" type="button" id="social-cancel">取消</button></div></form></section>'+
 '<section class="content-block" id="admin-pages"><h2>网站结构与分页管理</h2><p>新增栏目、嵌套子页面、内部页面、外部链接和内容区块；公开后自动出现在导航与网站地图。</p>'+pageAdminMarkup()+'</section>'+'<section class="content-block" id="admin-brand"><h2>站点品牌设置</h2>'+brandAdminMarkup()+'</section>'+'<section class="content-block" id="admin-media"><h2>媒体资源库</h2><p>上传图片、视频、音频、PDF、压缩包等文件，生成可嵌入页面的 HTTP/HTTPS 地址。</p>'+mediaAdminMarkup()+'</section>'+'<section class="content-block" id="admin-posts"><h2>文章与发布内容管理</h2><p>集中查看已发布文章和草稿，可编辑正文、调整栏目、切换公开状态、撤回或删除。</p>'+postAdminMarkup()+'</section>'+'<section class="content-block" id="admin-account"><h2>内容与账户</h2><button class="pill-white" id="oa-compose">新建记录</button> <button class="pill-outline" id="oa-security">账户安全</button> <button class="pill-outline" id="oa-invite">邀请成员</button></section>';}
+const adminPageFiles={dashboard:'index',homepage:'homepage',profile:'profile',homepageMedia:'homepage-media',dates:'dates',awards:'awards',social:'social',brand:'brand',pages:'pages',content:'content',media:'media',accounts:'accounts',system:'system'};
+function adminPageFile(key){return adminPageFiles[key]||'index';}
 const adminPages={
  dashboard:{title:'管理总览',subtitle:'站点状态、待办事项与常用管理入口。'},
- homepage:{title:'首页管理',subtitle:'个人资料、首页媒体、重要日期、荣誉、社交账号与品牌。'},
+ homepage:{title:'首页管理',subtitle:'个人展示区设置与内容维护入口。'},
+ profile:{title:'个人资料',subtitle:'姓名、中英文介绍、教育经历、个人格言与简介。'},
+ homepageMedia:{title:'首页图片',subtitle:'管理首页背景照片与公开展示图片。'},
+ dates:{title:'日历与倒计时',subtitle:'重要日期、纪念日、目标时间及首页倒计时。'},
+ awards:{title:'荣誉与证书',subtitle:'证书图片、颁发单位、日期、描述与公开范围。'},
+ social:{title:'社交账号',subtitle:'平台名称、主页地址、二维码、图标和排序。'},
+ brand:{title:'品牌设置',subtitle:'站点名称、Logo 地址与启动动画参数。'},
  pages:{title:'网站结构与分页',subtitle:'栏目树、分页、外部链接、内容区块、检索与回收站。'},
  content:{title:'文章与内容',subtitle:'文章撰写、富文本、附件、草稿、发布与撤回。'},
  media:{title:'媒体与文件',subtitle:'图片、视频、音频、文档及分享资源管理。'},
  accounts:{title:'账户与成员',subtitle:'邀请成员、账户安全与登录保护。'},
  system:{title:'系统与安全',subtitle:'系统状态、数据保护、备份说明与安全边界。'}
 };
-function adminNavMarkup(active){return Object.entries(adminPages).map(([key,item])=>'<a class="admin-nav-link '+(key===active?'active':'')+'" href="./admin/'+(key==='dashboard'?'index':key)+'.html#oa"><b>'+escapeHTML(item.title)+'</b><small>'+escapeHTML(item.subtitle)+'</small></a>').join('');}
+function adminNavMarkup(active){return Object.entries(adminPages).map(([key,item])=>'<a class="admin-nav-link '+(key===active?'active':'')+'" href="./admin/'+adminPageFile(key)+'.html#oa"><b>'+escapeHTML(item.title)+'</b><small>'+escapeHTML(item.subtitle)+'</small></a>').join('');}
 function renderAdminDashboardMarkup(){
- const cards=Object.entries(adminPages).filter(([key])=>key!=='dashboard').map(([key,item])=>'<a class="admin-dashboard-card" href="./admin/'+(key==='dashboard'?'index':key)+'.html#oa"><span class="admin-card-kicker">MANAGEMENT</span><b>'+escapeHTML(item.title)+'</b><small>'+escapeHTML(item.subtitle)+'</small><span class="admin-card-action">进入管理 →</span></a>').join('');
+ const cards=Object.entries(adminPages).filter(([key])=>key!=='dashboard').map(([key,item])=>'<a class="admin-dashboard-card" href="./admin/'+adminPageFile(key)+'.html#oa"><span class="admin-card-kicker">MANAGEMENT</span><b>'+escapeHTML(item.title)+'</b><small>'+escapeHTML(item.subtitle)+'</small><span class="admin-card-action">进入管理 →</span></a>').join('');
  return '<section class="admin-dashboard-welcome"><span class="eyebrow">UL’S BLOG · ADMIN WORKSPACE</span><h2>管理工作台</h2><p>从这里管理网站内容、页面结构、媒体资源与账户安全。修改内容不需要编写代码。</p></section><section class="admin-dashboard-grid">'+cards+'</section><section class="content-block admin-system-note"><h2>工作原则</h2><p>先保存草稿，再预览，确认后发布。页面编辑器采用本地与 Supabase 双重草稿保存；正式发布仍以数据库权限和审核状态为准。</p><p class="muted">静态站点由 GitHub Pages 提供，Supabase 负责身份认证、数据库和文件存储。</p></section>';
+}
+function renderAdminHomeHubMarkup(){
+ const keys=['profile','homepageMedia','dates','awards','social','brand'];
+ const cards=keys.map(key=>'<a class="admin-dashboard-card" href="./admin/'+adminPageFile(key)+'.html#oa"><span class="admin-card-kicker">HOMEPAGE</span><b>'+escapeHTML(adminPages[key].title)+'</b><small>'+escapeHTML(adminPages[key].subtitle)+'</small><span class="admin-card-action">进入管理 →</span></a>').join('');
+ return '<section class="admin-dashboard-welcome"><span class="eyebrow">HOMEPAGE MANAGEMENT</span><h2>首页管理</h2><p>主页的每一个组件都有单独管理页面。保存后返回用户端即可查看更新结果。</p></section><section class="admin-dashboard-grid">'+cards+'</section>';
 }
 function renderAdminPageMarkup(page){
  const selected=adminPages[page]?page:'dashboard';
  const doc=new DOMParser().parseFromString(buildAdminSectionsMarkup(),'text/html');
  const dateSection=[...doc.querySelectorAll('section.content-block')].find(x=>x.querySelector('h2')?.textContent.includes('重要日期'));
  const awardSection=[...doc.querySelectorAll('section.content-block')].find(x=>x.querySelector('h2')?.textContent.includes('荣誉证书'));
- if(dateSection)dateSection.id='admin-dates';if(awardSection)awardSection.id='admin-awards';
- const ids={homepage:['admin-home-profile','admin-home-media','admin-dates','admin-awards','admin-social','admin-brand'],pages:['admin-pages'],content:['admin-posts'],media:['admin-media'],accounts:['admin-account']};
- const content=selected==='dashboard'?renderAdminDashboardMarkup():(ids[selected]||[]).map(id=>doc.getElementById(id)?.outerHTML||'').join('')||'<section class="content-block"><h2>系统与安全</h2><p>检查账户认证、RLS、存储桶、备份和部署状态。</p><div class="admin-system-grid"><div><b>静态部署</b><p>GitHub Pages · GitHub Actions</p></div><div><b>数据服务</b><p>Supabase Auth · Postgres · Storage</p></div><div><b>草稿保护</b><p>浏览器本地暂存 + Supabase 私有草稿表</p></div><div><b>安全要求</b><p>RLS、最小权限、MFA、审计与恢复演练</p></div></div><p class="form-note">本页只呈现已配置的系统信息，不将未验收功能标记为已完成。</p></section>';
+ if(dateSection)dateSection.id='admin-dates';
+ if(awardSection)awardSection.id='admin-awards';
+ const ids={
+  profile:['admin-home-profile'],
+  homepageMedia:['admin-home-media'],
+  dates:['admin-dates'],
+  awards:['admin-awards'],
+  social:['admin-social'],
+  brand:['admin-brand'],
+  pages:['admin-pages'],
+  content:['admin-posts'],
+  media:['admin-media'],
+  accounts:['admin-account']
+ };
+ const content=selected==='dashboard'?renderAdminDashboardMarkup():selected==='homepage'?renderAdminHomeHubMarkup():(ids[selected]||[]).map(id=>doc.getElementById(id)?.outerHTML||'').join('')||'<section class="content-block"><h2>系统与安全</h2><p>检查账户认证、RLS、存储桶、备份和部署状态。</p><div class="admin-system-grid"><div><b>静态部署</b><p>GitHub Pages · GitHub Actions</p></div><div><b>数据服务</b><p>Supabase Auth · Postgres · Storage</p></div><div><b>草稿保护</b><p>浏览器本地暂存 + Supabase 私有草稿表</p></div><div><b>安全要求</b><p>RLS、最小权限、MFA、审计与恢复演练</p></div></div><p class="form-note">本页只呈现已配置的系统信息，不将未验收功能标记为已完成。</p></section>';
  const item=adminPages[selected];
  return '<div class="admin-workspace"><aside class="admin-sidebar"><a class="admin-brand" href="./admin/index.html#oa"><span class="admin-ul-mark">UL</span><span><b>UL’s Blog</b><small>管理工作区</small></span></a><nav class="admin-main-nav" aria-label="管理功能">'+adminNavMarkup(selected)+'</nav><a class="admin-back-link" href="./index.html#home">← 返回用户端</a></aside><main class="admin-main"><header class="admin-page-header"><div><span class="eyebrow">ADMINISTRATION</span><h1>'+escapeHTML(item.title)+'</h1><p>'+escapeHTML(item.subtitle)+'</p></div><span class="admin-user-pill">'+escapeHTML(currentUser?.email||'已登录管理员')+'</span></header>'+content+'</main></div>';
 }
@@ -433,7 +458,7 @@ function pageBlockRowMarkup(block,index){
  const label=({heading:'标题',text:'正文',quote:'引用',image:'图片',gallery:'图片组',video:'视频',audio:'音频',link:'链接',download:'下载文件',button:'按钮',card:'资源卡片',divider:'分隔线'}[type]||type);
  let fields='';
  if(['heading','text','quote'].includes(type))fields='<label>'+label+'内容'+(type==='heading'?'<input data-field="text" maxlength="180" value="'+escapeHTML(block.text||'')+'">':'<textarea data-field="text" rows="'+(type==='text'?5:3)+'" maxlength="12000">'+escapeHTML(block.text||'')+'</textarea>')+'</label>';
- if(['image','video','audio'].includes(type))fields+='<label>媒体 HTTP/HTTPS 地址<input data-field="url" type="url" value="'+escapeHTML(block.url||'')+'" placeholder="上传后自动填写，也可以粘贴 HTTPS 地址"></label><label>或直接上传文件<input data-block-file type="file" accept="'+(type==='image'?'image/jpeg,image/png,image/webp,image/gif':type==='video'?'video/mp4,video/webm':'audio/mpeg,audio/mp4,audio/ogg')+'"></label><label>说明文字<input data-field="caption" maxlength="300" value="'+escapeHTML(block.caption||'')+'"></label>';
+ if(['image','video','audio'].includes(type))fields+='<label>媒体 HTTP/HTTPS 地址<input data-field="url" type="url" value="'+escapeHTML(block.url||'')+'" placeholder="上传后自动填写，也可以粘贴 HTTP/HTTPS 地址"></label><label>或直接上传文件<input data-block-file type="file" accept="'+(type==='image'?'image/jpeg,image/png,image/webp,image/gif':type==='video'?'video/mp4,video/webm':'audio/mpeg,audio/mp4,audio/ogg')+'"></label><label>说明文字<input data-field="caption" maxlength="300" value="'+escapeHTML(block.caption||'')+'"></label>';
  if(type==='gallery')fields+='<label>图片地址（每行一个 HTTP/HTTPS 地址）<textarea data-field="urls" rows="4" placeholder="上传多张图片或逐行粘贴地址">'+escapeHTML((block.urls||[]).join('\n'))+'</textarea></label><label>图片说明<input data-field="caption" maxlength="300" value="'+escapeHTML(block.caption||'')+'"></label><label>批量上传图片<input data-gallery-files type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple></label>';
  if(type==='download')fields+='<label>或直接上传下载文件<input data-block-file type="file" accept="application/pdf,application/zip,application/x-zip-compressed,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.openxmlformats-officedocument.presentationml.presentation,application/msword,application/vnd.ms-excel,application/vnd.ms-powerpoint,text/plain,text/csv"></label>';
  if(['link','download','button'].includes(type))fields+='<label>显示文字<input data-field="label" maxlength="160" value="'+escapeHTML(block.label||'')+'"></label><label>目标地址（HTTP/HTTPS）<input data-field="url" type="url" value="'+escapeHTML(block.url||'')+'" placeholder="https://… 或 http://…"></label>';
@@ -458,9 +483,9 @@ function pageAdminMarkup(){
    <label>系统自动编号<input id="page-slug" pattern="[a-z0-9][a-z0-9-]{1,79}" maxlength="80" required readonly></label><p class="form-note">编号按父级栏目自动生成；编辑已有页面时保留原编号，避免旧链接失效。</p>
    <label>父级页面检索<input id="page-parent-search" type="search" placeholder="搜索一级、二级栏目名称或路径"></label><label>父级页面<select id="page-parent"><option value="">顶级栏目（无父级）</option>${parentOptions}</select></label><p class="form-note">按一级栏目分组，最多选择到二级栏目；可先检索，再选择目标目录。</p>
    <label>页面类型<select id="page-type"><option value="collection">栏目 / 目录页</option><option value="page">内容页</option><option value="link">外部链接直达页</option></select></label>
-   <label>页面简介<input id="page-summary" maxlength="500"></label><label>导航图标 HTTPS 地址（可选）<input id="page-icon" type="url" placeholder="可以留空，系统会使用栏目首字"></label><label>或上传导航图标<input id="page-icon-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif"></label>
-   <label>外部链接（HTTPS）<input id="page-url" type="url" placeholder="https://"></label>
-   <label>封面图地址（HTTPS，可选）<input id="page-cover" type="url" placeholder="上传后粘贴媒体库链接"></label>
+   <label>页面简介<input id="page-summary" maxlength="500"></label><label>导航图标 HTTP/HTTPS 地址（可选）<input id="page-icon" type="url" placeholder="可以留空，系统会使用栏目首字"></label><label>或上传导航图标<input id="page-icon-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif"></label>
+   <label>外部链接（HTTP/HTTPS）<input id="page-url" type="url" placeholder="https://"></label>
+   <label>封面图地址（HTTP/HTTPS，可选）<input id="page-cover" type="url" placeholder="上传后粘贴媒体库链接"></label>
    <label>或上传封面图<input id="page-cover-file" type="file" accept="image/jpeg,image/png,image/webp,image/gif"></label>
    <div class="form-note">页面内容使用下方区块搭建器。不执行自定义 HTML/JavaScript，避免内容注入。</div><p id="page-draft-status" class="form-note" aria-live="polite">编辑时自动保存到本机，并同步到 Supabase 私有草稿区。</p>
    <div id="page-blocks-host">${pageBlockEditorMarkup()}</div>
@@ -728,7 +753,7 @@ function wireHomepageManager(){
    const id=$('#award-id').value,isPublic=$('#award-public').checked,imagePath=$('#award-image').value.trim()||null;
    const value={title:$('#award-title').value.trim(),issuer:$('#award-issuer').value.trim()||null,awarded_on:$('#award-date').value||null,image_path:imagePath,description:$('#award-description').value.trim(),is_public:isPublic};
    try{
-    if(imagePath&&!/^https:\/\//i.test(imagePath)&&!imagePath.startsWith('storage:certificates/'))throw new Error('图片请使用 HTTPS 地址或通过本地上传按钮添加。');
+    if(imagePath&&!/^https?:\/\//i.test(imagePath)&&!imagePath.startsWith('storage:certificates/'))throw new Error('图片请使用 HTTP/HTTPS 地址或通过本地上传按钮添加。');
     if(isPublic&&imagePath?.startsWith('storage:certificates/'))throw new Error('这张图片在私有证书空间；若要公开，请重新上传图片或填写公开图片链接。');
     const result=id?await db.from('awards').update(value).eq('id',id).select('id').single():await db.from('awards').insert({...value,owner_id:currentUser.id}).select('id').single();
     if(result.error)throw result.error;
