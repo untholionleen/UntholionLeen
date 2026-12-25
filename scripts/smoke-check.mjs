@@ -23,6 +23,10 @@ const required = [
   'admin.html',
   'assets/site.js',
   'assets/site.css',
+  'assets/ul-mark.svg',
+  'assets/app-icon.svg',
+  'manifest.webmanifest',
+  'service-worker.js',
   'supabase/sql/site_editor_drafts.sql',
 ];
 for (const path of required) {
@@ -62,9 +66,15 @@ for (const [path, route] of Object.entries(routePages)) {
   const html = read('../' + path);
   assert.ok(html.includes('<base href="../">'), `${path}: missing root asset base`);
   assert.ok(html.includes(`data-admin-page="${route}"`), `${path}: incorrect route identity`);
-  assert.ok(html.includes('site.js?v=22'), `${path}: stale JS cache token`);
-  assert.ok(html.includes('site.css?v=22'), `${path}: stale CSS cache token`);
+  assert.ok(html.includes('site.js?v=23'), `${path}: stale JS cache token`);
+  assert.ok(html.includes('site.css?v=23'), `${path}: stale CSS cache token`);
 }
+const manifest = JSON.parse(read('../manifest.webmanifest'));
+assert.equal(manifest.name, 'UL’s Blog — Personal Digital Portal');
+assert.equal(manifest.display, 'standalone');
+assert.ok(read('../service-worker.js').includes('ulblog-shell-'), 'PWA shell cache missing');
+assert.ok(app.includes('registerPwaWorker'), 'PWA service worker registration missing');
+assert.ok(app.includes('can_send_conversation_message'), 'channel posting role check documented in app contract');
 const schema = read('../supabase/sql/site_editor_drafts.sql');
 assert.ok(schema.includes('enable row level security'), 'RLS not enabled in schema reference');
 assert.ok(schema.includes('drafts_select_own'), 'private read policy missing');
