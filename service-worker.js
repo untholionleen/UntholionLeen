@@ -1,11 +1,10 @@
-const CACHE_NAME = "ulblog-shell-v3";
+const CACHE_NAME = "ulblog-shell-v4";
 const SHELL = [
   "/UntholionLeen/",
   "/UntholionLeen/index.html",
   "/UntholionLeen/assets/site.css",
   "/UntholionLeen/assets/site.js",
   "/UntholionLeen/assets/ul-mark.svg",
-  "/UntholionLeen/assets/app-icon.svg",
   "/UntholionLeen/manifest.webmanifest"
 ];
 self.addEventListener("install", event => {
