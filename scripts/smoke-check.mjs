@@ -17,6 +17,9 @@ const required = [
   'admin/media.html',
   'admin/accounts.html',
   'admin/system.html',
+  'admin/cases.html',
+  'admin/reviews.html',
+  'admin/messages.html',
   'admin.html',
   'assets/site.js',
   'assets/site.css',
@@ -51,13 +54,16 @@ const routePages = {
   'admin/media.html': 'media',
   'admin/accounts.html': 'accounts',
   'admin/system.html': 'system',
+  'admin/cases.html': 'cases',
+  'admin/reviews.html': 'reviews',
+  'admin/messages.html': 'messages',
 };
 for (const [path, route] of Object.entries(routePages)) {
   const html = read('../' + path);
   assert.ok(html.includes('<base href="../">'), `${path}: missing root asset base`);
   assert.ok(html.includes(`data-admin-page="${route}"`), `${path}: incorrect route identity`);
-  assert.ok(html.includes('site.js?v=21'), `${path}: stale JS cache token`);
-  assert.ok(html.includes('site.css?v=21'), `${path}: stale CSS cache token`);
+  assert.ok(html.includes('site.js?v=22'), `${path}: stale JS cache token`);
+  assert.ok(html.includes('site.css?v=22'), `${path}: stale CSS cache token`);
 }
 const schema = read('../supabase/sql/site_editor_drafts.sql');
 assert.ok(schema.includes('enable row level security'), 'RLS not enabled in schema reference');
@@ -66,4 +72,7 @@ assert.ok(schema.includes('drafts_insert_own'), 'private insert policy missing')
 assert.ok(schema.includes('drafts_update_own'), 'private update policy missing');
 assert.ok(schema.includes('drafts_delete_own'), 'private delete policy missing');
 
-console.log('UL Blog smoke checks passed: files, admin routes, asset versions, HTTP(S) support, local/cloud drafts and RLS schema.');
+assert.ok(app.includes('serviceCaseAdminMarkup'), 'service case workbench missing');
+assert.ok(app.includes('messageCenterMarkup'), 'message center missing');
+assert.ok(app.includes('renderSharedProfile'), 'public user profile route missing');
+console.log('UL Blog smoke checks passed: files, admin routes, asset versions, service workflow, messaging, profiles, HTTP(S) support, drafts and RLS schema.');
