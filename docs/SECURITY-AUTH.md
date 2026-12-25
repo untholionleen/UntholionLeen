@@ -48,7 +48,7 @@ For public production use, configure a custom SMTP sender, verify the sending do
 
 ## Role bootstrap
 
-The database currently contains one `member` role. Do not assume it is the site owner. After the owner registers and confirms the intended account, promote that exact user ID/email using a trusted SQL Editor session. Never use editable `user_metadata` as an authorization source.
+The database currently contains one `owner` role assignment. Before production use, verify through the account directory that this is the intended owner-controlled account. Do not promote another account or alter the owner assignment without confirming the exact account identity through a trusted process. Never use editable `user_metadata` as an authorization source.
 
 ## Security findings observed during initial review
 
