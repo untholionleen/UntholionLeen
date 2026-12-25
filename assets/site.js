@@ -272,49 +272,40 @@ function downloadsMarkup(){
 }
 
 
-function buildAdminSectionsMarkup(){return '<div class="empty-state"><h2>管理后台</h2><p>此区域仅对站点所有者和获授权管理员开放。</p><button class="pill-white" id="oa-login">登录 / 注册</button></div>';return}timeline.innerHTML='<header class="feed-header"><h1>管理后台</h1><p>独立管理工作区 · 内容编辑、页面结构、媒体和账户安全。</p><a class="pill-outline" href="./index.html#home">返回用户端</a></header>'+
- '<nav class="admin-section-nav" aria-label="管理后台功能导航"><a href="#admin-home-profile">首页资料</a><a href="#admin-home-media">首页图片</a><a href="#admin-dates">日历倒计时</a><a href="#admin-awards">荣誉证书</a><a href="#admin-social">社交账号</a><a href="#admin-pages">网站结构</a><a href="#admin-brand">品牌设置</a><a href="#admin-media">媒体资源</a><a href="#admin-posts">文章发布</a><a href="#admin-account">账户安全</a></nav>'+
+function buildAdminSectionsMarkup(){return '<header class="feed-header"><h1>管理后台</h1><p>所有修改均通过表单完成，不需要编辑代码。</p></header>'+
 '<section class="content-block" id="admin-home-profile"><h2>首页个人资料</h2><p>修改首页姓名、介绍、个人格言和教育经历。</p>'+profileAdminMarkup()+'</section>'+
 '<section class="content-block" id="admin-home-media"><div class="section-heading"><div><span class="eyebrow">HOMEPAGE MEDIA</span><h2>首页照片管理</h2></div></div><div class="oa-photo-preview" id="home-photo-preview"><span>尚未上传首页照片</span></div><label class="upload-control">选择首页合照<input id="home-photo-upload" type="file" accept="image/jpeg,image/png,image/webp"></label><p class="form-note">JPG / PNG / WebP，最大 5 MB。上传到公开空间后，所有访客都可看到。</p></section>'+
 '<section class="content-block" id="admin-dates"><div class="section-heading"><div><span class="eyebrow">IMPORTANT DATES</span><h2>重要日期与倒计时</h2></div><button class="pill-outline" id="date-add">新增日期</button></div><div id="date-admin-list">'+dateAdminListMarkup()+'</div>'+dateEditorMarkup()+'</section>'+
 '<section class="content-block" id="admin-awards"><div class="section-heading"><div><span class="eyebrow">HONORS & AWARDS</span><h2>荣誉证书与成长记录</h2></div><button class="pill-outline" id="award-add">新增荣誉</button></div><div id="award-admin-list">'+awardAdminListMarkup()+'</div>'+awardEditorMarkup()+'</section>'+
-'<section class="content-block" id="admin-social"><div class="section-heading"><div><span class="eyebrow">SOCIAL PROFILES</span><h2>社交平台管理</h2></div><button class="pill-outline" id="social-add">添加账号</button></div><div id="social-admin-list">'+socialAdminListMarkup()+'</div><form id="social-form" class="social-editor hidden"><input type="hidden" id="social-index"><label>平台<select id="social-platform"><option value="github">GitHub</option><option value="telegram">Telegram</option><option value="wechat">WeChat</option><option value="weibo">Weibo</option><option value="douyin">抖音 / TikTok</option><option value="bilibili">Bilibili</option><option value="xiaohongshu">小红书</option></select></label><label>显示名称<input id="social-name" required maxlength="40" placeholder="例如：GitHub · Untholionleen"></label><label>主页链接 / 联系地址<input id="social-url" required maxlength="500" placeholder="https://… 或 http://…"></label><label>图标图片地址（可留空）<input id="social-icon" maxlength="500" placeholder="https://…/icon.png"></label><label>或上传平台图标<input id="social-icon-file" type="file" accept="image/png,image/jpeg,image/webp,image/avif"></label><label>排序数字<input id="social-order" type="number" value="10" min="0" max="999"></label><label class="inline-check"><input id="social-public" type="checkbox" checked> 在首页公开展示</label><div class="form-actions"><button class="pill-white" type="submit">保存账号</button><button class="pill-outline" type="button" id="social-cancel">取消</button></div></form></section>'+
+'<section class="content-block" id="admin-social"><div class="section-heading"><div><span class="eyebrow">SOCIAL PROFILES</span><h2>社交平台管理</h2></div><button class="pill-outline" id="social-add">添加账号</button></div><div id="social-admin-list">'+socialAdminListMarkup()+'</div><form id="social-form" class="social-editor hidden"><input type="hidden" id="social-index"><label>平台<select id="social-platform"><option value="github">GitHub</option><option value="telegram">Telegram</option><option value="wechat">WeChat</option><option value="weibo">Weibo</option><option value="douyin">抖音 / TikTok</option><option value="bilibili">Bilibili</option><option value="xiaohongshu">小红书</option></select></label><label>显示名称<input id="social-name" required maxlength="40" placeholder="例如：GitHub · Untholionleen"></label><label>主页链接 / 联系地址<input id="social-url" required maxlength="500" placeholder="https://…"></label><label>图标图片地址（可留空）<input id="social-icon" maxlength="500" placeholder="https://…/icon.png"></label><label>或上传平台图标<input id="social-icon-file" type="file" accept="image/png,image/jpeg,image/webp,image/avif"></label><label>排序数字<input id="social-order" type="number" value="10" min="0" max="999"></label><label class="inline-check"><input id="social-public" type="checkbox" checked> 在首页公开展示</label><div class="form-actions"><button class="pill-white" type="submit">保存账号</button><button class="pill-outline" type="button" id="social-cancel">取消</button></div></form></section>'+
 '<section class="content-block" id="admin-pages"><h2>网站结构与分页管理</h2><p>新增栏目、嵌套子页面、内部页面、外部链接和内容区块；公开后自动出现在导航与网站地图。</p>'+pageAdminMarkup()+'</section>'+'<section class="content-block" id="admin-brand"><h2>站点品牌设置</h2>'+brandAdminMarkup()+'</section>'+'<section class="content-block" id="admin-media"><h2>媒体资源库</h2><p>上传图片、视频、音频、PDF、压缩包等文件，生成可嵌入页面的 HTTP/HTTPS 地址。</p>'+mediaAdminMarkup()+'</section>'+'<section class="content-block" id="admin-posts"><h2>文章与发布内容管理</h2><p>集中查看已发布文章和草稿，可编辑正文、调整栏目、切换公开状态、撤回或删除。</p>'+postAdminMarkup()+'</section>'+'<section class="content-block" id="admin-account"><h2>内容与账户</h2><button class="pill-white" id="oa-compose">新建记录</button> <button class="pill-outline" id="oa-security">账户安全</button> <button class="pill-outline" id="oa-invite">邀请成员</button></section>';}
 const adminPages={
  dashboard:{title:'管理总览',subtitle:'站点状态、待办事项与常用管理入口。'},
  homepage:{title:'首页管理',subtitle:'个人资料、首页媒体、重要日期、荣誉、社交账号与品牌。'},
  pages:{title:'网站结构与分页',subtitle:'栏目树、分页、外部链接、内容区块、检索与回收站。'},
- content:{title:'文章与内容',subtitle:'文章撰写、富文本、附件、草稿、审核发布与撤回。'},
+ content:{title:'文章与内容',subtitle:'文章撰写、富文本、附件、草稿、发布与撤回。'},
  media:{title:'媒体与文件',subtitle:'图片、视频、音频、文档及分享资源管理。'},
  accounts:{title:'账户与成员',subtitle:'邀请成员、账户安全与登录保护。'},
  system:{title:'系统与安全',subtitle:'系统状态、数据保护、备份说明与安全边界。'}
 };
-function adminNavMarkup(active){
- return Object.entries(adminPages).map(([key,item])=>'<a class="admin-nav-link '+(key===active?'active':'')+'" href="./admin/'+(key==='dashboard'?'index':key)+'.html#oa"><b>'+escapeHTML(item.title)+'</b><small>'+escapeHTML(item.subtitle)+'</small></a>').join('');
-}
+function adminNavMarkup(active){return Object.entries(adminPages).map(([key,item])=>'<a class="admin-nav-link '+(key===active?'active':'')+'" href="./admin/'+(key==='dashboard'?'index':key)+'.html#oa"><b>'+escapeHTML(item.title)+'</b><small>'+escapeHTML(item.subtitle)+'</small></a>').join('');}
 function renderAdminDashboardMarkup(){
  const cards=Object.entries(adminPages).filter(([key])=>key!=='dashboard').map(([key,item])=>'<a class="admin-dashboard-card" href="./admin/'+(key==='dashboard'?'index':key)+'.html#oa"><span class="admin-card-kicker">MANAGEMENT</span><b>'+escapeHTML(item.title)+'</b><small>'+escapeHTML(item.subtitle)+'</small><span class="admin-card-action">进入管理 →</span></a>').join('');
- return '<section class="admin-dashboard-welcome"><span class="eyebrow">UL’S BLOG · ADMIN WORKSPACE</span><h2>管理工作台</h2><p>从这里管理网站内容、页面结构、媒体资源与账户安全。修改内容不需要编写代码。</p></section><section class="admin-dashboard-grid">'+cards+'</section><section class="content-block admin-system-note"><h2>工作原则</h2><p>先保存草稿，再预览，确认后发布。页面编辑器采用本地与 Supabase 双重草稿保存；正式发布仍以数据库权限和审核状态为准。</p><p class="muted">当前静态站点托管于 GitHub Pages；Supabase 提供身份认证、数据库和存储服务。</p></section>';
+ return '<section class="admin-dashboard-welcome"><span class="eyebrow">UL’S BLOG · ADMIN WORKSPACE</span><h2>管理工作台</h2><p>从这里管理网站内容、页面结构、媒体资源与账户安全。修改内容不需要编写代码。</p></section><section class="admin-dashboard-grid">'+cards+'</section><section class="content-block admin-system-note"><h2>工作原则</h2><p>先保存草稿，再预览，确认后发布。页面编辑器采用本地与 Supabase 双重草稿保存；正式发布仍以数据库权限和审核状态为准。</p><p class="muted">静态站点由 GitHub Pages 提供，Supabase 负责身份认证、数据库和文件存储。</p></section>';
 }
 function renderAdminPageMarkup(page){
  const selected=adminPages[page]?page:'dashboard';
  const doc=new DOMParser().parseFromString(buildAdminSectionsMarkup(),'text/html');
  const dateSection=[...doc.querySelectorAll('section.content-block')].find(x=>x.querySelector('h2')?.textContent.includes('重要日期'));
  const awardSection=[...doc.querySelectorAll('section.content-block')].find(x=>x.querySelector('h2')?.textContent.includes('荣誉证书'));
- if(dateSection)dateSection.id='admin-dates';
- if(awardSection)awardSection.id='admin-awards';
- const ids={
-  homepage:['admin-home-profile','admin-home-media','admin-dates','admin-awards','admin-social','admin-brand'],
-  pages:['admin-pages'],
-  content:['admin-posts'],
-  media:['admin-media'],
-  accounts:['admin-account']
- };
- const content=selected==='dashboard'?renderAdminDashboardMarkup():(ids[selected]||[]).map(id=>doc.getElementById(id)?.outerHTML||'').join('')||'<section class="content-block"><h2>系统与安全</h2><p>检查账户认证、RLS、存储桶、备份和部署状态。</p><div class="admin-system-grid"><div><b>静态部署</b><p>GitHub Pages · GitHub Actions</p></div><div><b>数据服务</b><p>Supabase Auth · Postgres · Storage</p></div><div><b>草稿保护</b><p>浏览器本地暂存 + Supabase 私有草稿表</p></div><div><b>安全要求</b><p>RLS、最小权限、MFA、审计与恢复演练</p></div></div><p class="form-note">此处为配置检查入口；未完成的项目不会显示为“已通过”。</p></section>');
+ if(dateSection)dateSection.id='admin-dates';if(awardSection)awardSection.id='admin-awards';
+ const ids={homepage:['admin-home-profile','admin-home-media','admin-dates','admin-awards','admin-social','admin-brand'],pages:['admin-pages'],content:['admin-posts'],media:['admin-media'],accounts:['admin-account']};
+ const content=selected==='dashboard'?renderAdminDashboardMarkup():(ids[selected]||[]).map(id=>doc.getElementById(id)?.outerHTML||'').join('')||'<section class="content-block"><h2>系统与安全</h2><p>检查账户认证、RLS、存储桶、备份和部署状态。</p><div class="admin-system-grid"><div><b>静态部署</b><p>GitHub Pages · GitHub Actions</p></div><div><b>数据服务</b><p>Supabase Auth · Postgres · Storage</p></div><div><b>草稿保护</b><p>浏览器本地暂存 + Supabase 私有草稿表</p></div><div><b>安全要求</b><p>RLS、最小权限、MFA、审计与恢复演练</p></div></div><p class="form-note">本页只呈现已配置的系统信息，不将未验收功能标记为已完成。</p></section>';
  const item=adminPages[selected];
  return '<div class="admin-workspace"><aside class="admin-sidebar"><a class="admin-brand" href="./admin/index.html#oa"><span class="admin-ul-mark">UL</span><span><b>UL’s Blog</b><small>管理工作区</small></span></a><nav class="admin-main-nav" aria-label="管理功能">'+adminNavMarkup(selected)+'</nav><a class="admin-back-link" href="./index.html#home">← 返回用户端</a></aside><main class="admin-main"><header class="admin-page-header"><div><span class="eyebrow">ADMINISTRATION</span><h1>'+escapeHTML(item.title)+'</h1><p>'+escapeHTML(item.subtitle)+'</p></div><span class="admin-user-pill">'+escapeHTML(currentUser?.email||'已登录管理员')+'</span></header>'+content+'</main></div>';
 }
-\nasync function render(){const timeline=$('#timeline');if(!db){timeline.innerHTML=currentView==='home'?homeMarkup():'<div class="empty-state"><h2>此页面暂时无法连接</h2><p>主页仍可浏览；账户、发布和实时数据服务暂不可用。</p></div>';return}
+
+async function render(){const timeline=$('#timeline');if(!db){timeline.innerHTML=currentView==='home'?homeMarkup():'<div class="empty-state"><h2>此页面暂时无法连接</h2><p>主页仍可浏览；账户、发布和实时数据服务暂不可用。</p></div>';return}
 if(currentView.startsWith('media-')){await renderSharedMedia(currentView.slice(6));}
 else if(currentView.startsWith('post-')){await renderSharedPost(currentView.slice(5));}
 else if(currentView==='home'){timeline.innerHTML=homeMarkup();}
