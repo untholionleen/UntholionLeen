@@ -56,8 +56,8 @@ for (const [path, route] of Object.entries(routePages)) {
   const html = read('../' + path);
   assert.ok(html.includes('<base href="../">'), `${path}: missing root asset base`);
   assert.ok(html.includes(`data-admin-page="${route}"`), `${path}: incorrect route identity`);
-  assert.ok(html.includes('site.js?v=18'), `${path}: stale JS cache token`);
-  assert.ok(html.includes('site.css?v=18'), `${path}: stale CSS cache token`);
+  assert.ok(html.includes('site.js?v=19'), `${path}: stale JS cache token`);
+  assert.ok(html.includes('site.css?v=19'), `${path}: stale CSS cache token`);
 }
 const schema = read('../supabase/sql/site_editor_drafts.sql');
 assert.ok(schema.includes('enable row level security'), 'RLS not enabled in schema reference');
