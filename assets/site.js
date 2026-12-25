@@ -447,9 +447,9 @@ async function renderAdminUsers(){
  const options=currentRole==='owner'?['member','editor','reviewer','section_manager','auditor','admin']:['member','editor'];
  box.innerHTML=(profilesResult.data||[]).map(u=>{
   const role=roles.get(u.id)||'member',locked=role==='owner'||u.id===currentUser.id;
-  return '<article class="user-admin-row"><div><b>'+escapeHTML(u.display_name||u.username||'未设置名称')+'</b><small>@'+escapeHTML(u.username||'未设置用户名')+' · '+escapeHTML(u.id.slice(0,8))+'</small></div><select data-user-role="'+escapeHTML(u.id)+'" '+(locked?'disabled':'')+'>'+[...new Set([role,...options])].map(x=>'<option value="'+x+'" '+(x===role?'selected':'')+'>'+x+'</option>').join('')+'</select><button type="button" data-user-role-save="'+escapeHTML(u.id)+'" '+(locked?'disabled':'')+'>保存角色</button></article>';
+  return '<article class="user-admin-row"><div><b>'+escapeHTML(u.display_name||u.username||'未设置名称')+'</b><small>@'+escapeHTML(u.username||'未设置用户名')+'</small><code class="user-uuid">'+escapeHTML(u.id)+'</code><button type="button" class="copy-user-id" data-copy-user-id="'+escapeHTML(u.id)+'">复制用户 UUID</button></div><select data-user-role="'+escapeHTML(u.id)+'" '+(locked?'disabled':'')+'>'+[...new Set([role,...options])].map(x=>'<option value="'+x+'" '+(x===role?'selected':'')+'>'+x+'</option>').join('')+'</select><button type="button" data-user-role-save="'+escapeHTML(u.id)+'" '+(locked?'disabled':'')+'>保存角色</button></article>';
  }).join('')||'<p class="muted">还没有可显示的账户资料。</p>';
- box.querySelectorAll('[data-user-role-save]').forEach(b=>b.onclick=async()=>{
+ box.querySelectorAll('[data-copy-user-id]').forEach(b=>b.onclick=async()=>{try{await navigator.clipboard.writeText(b.dataset.copyUserId);say('用户 UUID 已复制');}catch(e){window.prompt('复制用户 UUID',b.dataset.copyUserId);}});\n box.querySelectorAll('[data-user-role-save]').forEach(b=>b.onclick=async()=>{
   const id=b.dataset.userRoleSave,role=box.querySelector('[data-user-role="'+id+'"]').value;b.disabled=true;
   const {error}=await db.from('site_roles').update({role}).eq('user_id',id);
   b.disabled=false;if(error)return say('角色调整失败：'+error.message);
@@ -484,7 +484,7 @@ async function renderConversationList(){
 }
 async function renderMessageThread(id){
  const box=$('#message-thread'),form=$('#message-send-form');if(!box||!id)return;
- const {data,error}=await db.from('messages').select('id,sender_id,body,created_at,attachment_path').eq('conversation_id',id).is('deleted_at',null).order('created_at',{ascending:true}).limit(150);
+ const [messageResult,membershipResult]=await Promise.all([db.from('messages').select('id,sender_id,body,created_at,attachment_path').eq('conversation_id',id).is('deleted_at',null).order('created_at',{ascending:true}).limit(150),db.from('conversation_members').select('member_role').eq('conversation_id',id).eq('user_id',currentUser.id).maybeSingle()]);\n const {data,error}=messageResult;const canSend=['owner','admin','member'].includes(membershipResult.data?.member_role);
  if(error){box.innerHTML='<p class="error-text">'+escapeHTML(error.message)+'</p>';return;}
  const rows=await Promise.all((data||[]).map(async m=>{
   let attachment='';
@@ -572,7 +572,7 @@ function wireAdminReviews(){
  $('#review-cancel')?.addEventListener('click',()=>$('#review-task-form')?.classList.add('hidden'));
  const form=$('#review-task-form');
  if(form&&['owner','admin'].includes(currentRole)){
-  try{const pending=sessionStorage.getItem('ulblog-review-case-id');if(pending){$('#review-case-id').value=pending;$('#review-case-id-display').value=pending;sessionStorage.removeItem('ulblog-review-case-id');}}catch(e){}
+  try{const pending=sessionStorage.getItem('ulblog-review-case-id');if(pending){$('#review-case-id').value=pending;$('#review-case-id-display').value=pending;form.classList.remove('hidden');sessionStorage.removeItem('ulblog-review-case-id');}}catch(e){}
   form.onsubmit=async e=>{e.preventDefault();const caseId=$('#review-case-id-display').value.trim()||$('#review-case-id').value.trim(),reviewerId=$('#reviewer-id').value.trim();if(!/^[0-9a-f-]{36}$/i.test(caseId)||!/^[0-9a-f-]{36}$/i.test(reviewerId))return say('事项 UUID 或审核人 UUID 格式不正确。');
    const {error}=await db.from('review_tasks').insert({case_id:caseId,reviewer_id:reviewerId,assigned_by:currentUser.id,instructions:$('#review-instructions').value.trim(),due_at:$('#review-due').value?new Date($('#review-due').value+'T23:59:59').toISOString():null});
    if(error)return say('创建审核任务失败：'+error.message);form.classList.add('hidden');say('审核任务已分派');await renderReviewTasks();
@@ -619,7 +619,7 @@ function wirePostInteractions(){
 }
 function wireNotifications(){
  const box=$('#notification-list');if(!box||!db||!currentUser)return;
- (async()=>{const {data,error}=await db.from('notifications').select('id,notification_type,title,body,href,read_at,created_at').order('created_at',{ascending:false}).limit(100);if(error){box.innerHTML='<p class="error-text">'+escapeHTML(error.message)+'</p>';return;}box.innerHTML=(data||[]).map(n=>'<article class="notification-row '+(n.read_at?'read':'unread')+'"><div><b>'+escapeHTML(n.title)+'</b><p>'+escapeHTML(n.body)+'</p><small>'+dateText((n.created_at||'').slice(0,10))+'</small></div><button type="button" data-notification-read="'+n.id+'" '+(n.read_at?'disabled':'')+'>标为已读</button></article>').join('')||'<p class="muted">暂无通知。</p>';box.querySelectorAll('[data-notification-read]').forEach(b=>b.onclick=async()=>{const {error}=await db.from('notifications').update({read_at:new Date().toISOString()}).eq('id',b.dataset.notificationRead);if(error)return say(error.message);wireNotifications();});})();
+ (async()=>{const {data,error}=await db.from('notifications').select('id,notification_type,title,body,href,read_at,created_at').order('created_at',{ascending:false}).limit(100);if(error){box.innerHTML='<p class="error-text">'+escapeHTML(error.message)+'</p>';return;}box.innerHTML=(data||[]).map(n=>'<article class="notification-row '+(n.read_at?'read':'unread')+'"><div><b>'+escapeHTML(n.title)+'</b><p>'+escapeHTML(n.body)+'</p><small>'+dateText((n.created_at||'').slice(0,10))+'</small><button type="button" class="notification-open" data-notification-href="'+escapeHTML(n.href||'#notifications')+'" data-notification-id="'+n.id+'">查看</button></div><button type="button" data-notification-read="'+n.id+'" '+(n.read_at?'disabled':'')+'>标为已读</button></article>').join('')||'<p class="muted">暂无通知。</p>';box.querySelectorAll('[data-notification-read]').forEach(b=>b.onclick=async()=>{const {error}=await db.from('notifications').update({read_at:new Date().toISOString()}).eq('id',b.dataset.notificationRead);if(error)return say(error.message);wireNotifications();});box.querySelectorAll('[data-notification-href]').forEach(b=>b.onclick=async()=>{if(b.dataset.notificationId)await db.from('notifications').update({read_at:new Date().toISOString()}).eq('id',b.dataset.notificationId);const target=(b.dataset.notificationHref||'#notifications').replace(/^#/,'');if(target) setView(target);});})();
 }
 
 async function render(){
