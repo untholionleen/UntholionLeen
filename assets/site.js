@@ -30,7 +30,7 @@ const escapeHTML=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;'
 const dateText=s=>{if(!s)return'';const d=new Date(s+'T00:00:00');return Number.isNaN(d.getTime())?s:new Intl.DateTimeFormat('zh-CN',{year:'numeric',month:'2-digit',day:'2-digit'}).format(d)};
 const open=(id)=>$(id).showModal();
 const close=(id)=>$(id).close();
-function setView(view){if(view==='profile')view='home';if(/^media-[a-z0-9]{6,20}$/i.test(view)||/^post-[0-9a-f-]{36}$/i.test(view)){currentView=view;location.hash=view;$('#page-title').textContent=view.startsWith('media-')?'分享资源':'分享记录';render();window.scrollTo({top:0,behavior:'smooth'});return;}const page=sitePages.find(p=>p.slug===view&&p.is_public&&p.status==='published'&&!p.deleted_at);if(!names[view]&&!page)view='home';if(page&&page.page_type==='link'&&page.external_url){window.open(page.external_url,'_blank','noopener,noreferrer');return;}currentView=view;currentPage=page||null;location.hash=view;$('#page-title').textContent=names[view]||page?.title||'页面';document.querySelectorAll('[data-view]').forEach(a=>a.classList.toggle('active',a.dataset.view===view));render();window.scrollTo({top:0,behavior:'smooth'});}
+function setView(view){window.__ulBlogFlushPageDraft?.();if(view==='profile')view='home';if(/^media-[a-z0-9]{6,20}$/i.test(view)||/^post-[0-9a-f-]{36}$/i.test(view)){currentView=view;location.hash=view;$('#page-title').textContent=view.startsWith('media-')?'分享资源':'分享记录';render();window.scrollTo({top:0,behavior:'smooth'});return;}const page=sitePages.find(p=>p.slug===view&&p.is_public&&p.status==='published'&&!p.deleted_at);if(!names[view]&&!page)view='home';if(page&&page.page_type==='link'&&page.external_url){window.open(page.external_url,'_blank','noopener,noreferrer');return;}currentView=view;currentPage=page||null;location.hash=view;$('#page-title').textContent=names[view]||page?.title||'页面';document.querySelectorAll('[data-view]').forEach(a=>a.classList.toggle('active',a.dataset.view===view));render();window.scrollTo({top:0,behavior:'smooth'});}
 async function copyLink(url){const target=new URL(url,location.href).href;try{if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(target);say('链接已复制到剪贴板');}else window.prompt('复制此链接：',target);}catch(error){say('复制失败：'+error.message);}}
 function shareEndpoint(kind,params){
  const url=new URL(CONFIG.url+'/functions/v1/share');
@@ -49,6 +49,8 @@ async function renderSharedPost(id){
 }
 
 async function renderSharedMedia(code){const box=$('#timeline');box.innerHTML='<div class="loading-state">正在读取分享资源…</div>';const {data,error}=await db.from('media_assets').select('id,title,public_url,mime_type,file_size,media_kind,share_code,caption').eq('share_code',code).eq('is_public',true).is('deleted_at',null).maybeSingle();if(error||!data){box.innerHTML='<div class="empty-state"><h2>分享资源不存在或已撤回</h2><p>请确认链接是否完整。</p></div>';return;}let preview='';if(data.media_kind==='image')preview='<img class="shared-media-preview" src="'+escapeHTML(data.public_url)+'" alt="'+escapeHTML(data.title)+'">';else if(data.media_kind==='video')preview='<video class="shared-media-preview" controls playsinline preload="metadata" src="'+escapeHTML(data.public_url)+'"></video>';else if(data.media_kind==='audio')preview='<audio controls src="'+escapeHTML(data.public_url)+'"></audio>';else preview='<a class="page-action-button" href="'+escapeHTML(data.public_url)+'" target="_blank" rel="noopener noreferrer" download>下载 / 打开文件</a>';box.innerHTML='<header class="feed-header"><span class="eyebrow">UL’S BLOG · SHARED RESOURCE</span><h1>'+escapeHTML(data.title)+'</h1><p>'+escapeHTML(data.caption||data.mime_type)+' · '+Math.ceil(data.file_size/1024)+' KB</p><div class="page-header-actions"><button class="pill-outline" data-share-url="'+escapeHTML(shareEndpoint('media',{code:data.share_code}))+'" data-share-title="'+escapeHTML(data.title)+'">分享短链接</button><a class="pill-outline" href="'+escapeHTML(data.public_url)+'" target="_blank" rel="noopener noreferrer">打开原文件</a></div></header><section class="content-block shared-media-view">'+preview+'</section>';wireButtons();}
+function warnIfHttpUrl(url,context='外部资源'){
+ try{const u=new URL(String(url||''));if(u.protocol!=='http:')return false;return confirm(context+' 使用的是 HTTP，传输过程不加密；如果在 HTTPS 页面内嵌图片、音频或视频，浏览器还可能阻止加载。确定继续使用此链接吗？');}catch{return true;}}
 function richEditorMarkup(key){
  return '<div class="rich-editor-shell"><div class="rich-editor-toolbar" data-editor-toolbar="'+key+'">'+
  '<button type="button" data-editor-command="bold"><b>B</b></button><button type="button" data-editor-command="italic"><i>I</i></button><button type="button" data-editor-command="underline"><u>U</u></button>'+
@@ -76,7 +78,7 @@ function sanitizeRichHtml(input){
      if(!/^(https:\/\/|http:\/\/|mailto:)/i.test(value))node.removeAttribute(attr.name);
      else {node.setAttribute('target','_blank');node.setAttribute('rel','noopener noreferrer');}
     }else if(name==='src'&&tag==='IMG'){
-     if(!/^https:\/\//i.test(value))node.removeAttribute(attr.name);
+     if(!/^https?:\/\//i.test(value))node.removeAttribute(attr.name);
      else {node.setAttribute('loading','lazy');node.setAttribute('draggable','false');}
     }else if((name==='alt'||name==='title')&&(tag==='IMG'||tag==='A'||tag==='SPAN')){}
     else if(name==='class'&&tag==='SPAN'&&['math-inline','math-display'].includes(value)){}
@@ -93,7 +95,7 @@ function postPlainText(html){
  return (doc.body.innerText||doc.body.textContent||'').replace(/\u00a0/g,' ').trim();
 }
 function safeDownloadUrl(url,name){
- try{const u=new URL(url);if(u.protocol!=='https:')return '';u.searchParams.set('download',name||'attachment');return u.href;}catch{return '';}
+ try{const u=new URL(url);if(!['https:','http:'].includes(u.protocol))return '';u.searchParams.set('download',name||'attachment');return u.href;}catch{return '';}
 }
 function renderAttachmentList(items){
  if(!Array.isArray(items)||!items.length)return '';
@@ -143,7 +145,7 @@ function wireRichEditor(key){
   if(command){editor.focus();document.execCommand(command,false,button.dataset.editorValue||null);return;}
   if(action==='image'){toolbar.querySelector('[data-editor-file="image"]').click();return;}
   if(action==='file'){toolbar.querySelector('[data-editor-file="attachment"]').click();return;}
-  if(action==='link'){const url=prompt('请输入 HTTPS 链接：','https://');if(url&&/^https:\/\//i.test(url)){editor.focus();document.execCommand('createLink',false,url);}else if(url)say('链接必须以 HTTPS 开头');return;}
+  if(action==='link'){const url=prompt('请输入 HTTP 或 HTTPS 链接：','https://');if(url&&/^https?:\/\//i.test(url)){if(url.startsWith('http:')&&!warnIfHttpUrl(url,'正文链接'))return;editor.focus();document.execCommand('createLink',false,url);}else if(url)say('请输入有效的 HTTP 或 HTTPS 链接');return;}
   if(action==='math'){const formula=prompt('输入 LaTeX 公式内容（不需要输入美元符号）：','E=mc^2');if(formula){editor.focus();document.execCommand('insertText',false,'\\('+formula+'\\)');}return;}
  });
  toolbar.querySelectorAll('[data-editor-file]').forEach(input=>input.addEventListener('change',async()=>{
@@ -244,7 +246,7 @@ function homeMarkup(){
   return '<article class="countdown-card"><small>'+escapeHTML(d.title)+'</small><strong>'+Math.max(0,n)+'</strong><span>天</span><p>'+escapeHTML(d.description||dateText(d.event_date))+'</p></article>';
  }).join('');
  const awards=publicAwards.filter(a=>a.is_public!==false).slice(0,6).map(a=>
-  '<article class="award-card">'+(a.image_path&&/^https:\/\//i.test(a.image_path)?'<div class="award-image-guard" aria-label="证书图片受保护展示"><img src="'+escapeHTML(a.image_path)+'" alt="'+escapeHTML(a.title)+'" draggable="false" loading="lazy"><span class="award-watermark" aria-hidden="true">UL’s Blog · Untholion Leen</span></div>':'')+
+  '<article class="award-card">'+(a.image_path&&/^https?:\/\//i.test(a.image_path)?'<div class="award-image-guard" aria-label="证书图片受保护展示"><img src="'+escapeHTML(a.image_path)+'" alt="'+escapeHTML(a.title)+'" draggable="false" loading="lazy"><span class="award-watermark" aria-hidden="true">UL’s Blog · Untholion Leen</span></div>':'')+
   '<b>'+escapeHTML(a.title)+'</b><small>'+escapeHTML(a.issuer||'')+(a.awarded_on?' · '+dateText(a.awarded_on):'')+'</small>'+(a.description?'<p>'+escapeHTML(a.description)+'</p>':'')+'</article>'
  ).join('');
  const sections=[['教育','课程学习、科研训练与竞赛规划','education'],['文化','潮汕文化、阅读与创作','culture'],['综合事务','个人发展、项目与综合服务','affairs'],['下载中心','办公软件、科研工具与授权资源','downloads'],['图书馆','文献、知识数据库与个人资料','library']];
@@ -254,8 +256,8 @@ function homeMarkup(){
  const recent=posts.slice(0,8).map(postCard).join('');
  const profile='<section class="home-profile"><div class="home-profile-copy"><h1>'+escapeHTML(homeProfile.name||'吴兆宇')+'</h1><h2>'+escapeHTML(homeProfile.englishName||'Untholion Leen')+'</h2><p class="home-motto">“'+escapeHTML(homeProfile.motto||'')+'”</p><p>'+escapeHTML(homeProfile.intro||'')+'</p><p class="muted">'+escapeHTML(homeProfile.bio||'')+'</p></div>'+(homePhotoUrl?'<div class="home-profile-photo" aria-label="首页家庭合照"><img src="'+escapeHTML(homePhotoUrl)+'" alt="首页家庭合照"></div>':'<div class="home-profile-photo" aria-label="首页合照位置"><div class="photo-placeholder"><span>HOME · FAMILY</span><b>家庭影像</b></div></div>')+'</section>';
  const left='<div class="home-main-stack"><section class="content-block"><div class="section-heading"><div><span class="eyebrow">PERSONAL JOURNEY</span><h2>个人经历</h2></div></div><div class="home-education">'+timeline+'</div><p class="home-motto-line">'+escapeHTML(homeProfile.quote||'')+'</p></section>'+
- '<section class="content-block"><div class="section-heading"><div><span class="eyebrow">HONORS & AWARDS</span><h2>荣誉与成长</h2></div></div><div class="awards-gallery">'+(awards||'<p class="muted">暂无公开荣誉记录。</p>')+'</div></section>'+
- '<section class="content-block"><div class="section-heading"><div><span class="eyebrow">IMPORTANT DATES</span><h2>重要日期 · 倒计时</h2></div><span class="muted">动态更新</span></div><div class="countdown-grid">'+(dates||'<p class="muted">暂无公开日期。</p>')+'</div></section>'+
+ '<section class="content-block" id="admin-awards"><div class="section-heading"><div><span class="eyebrow">HONORS & AWARDS</span><h2>荣誉与成长</h2></div></div><div class="awards-gallery">'+(awards||'<p class="muted">暂无公开荣誉记录。</p>')+'</div></section>'+
+ '<section class="content-block" id="admin-dates"><div class="section-heading"><div><span class="eyebrow">IMPORTANT DATES</span><h2>重要日期 · 倒计时</h2></div><span class="muted">动态更新</span></div><div class="countdown-grid">'+(dates||'<p class="muted">暂无公开日期。</p>')+'</div></section>'+
  '<section class="content-block home-sitemap"><div class="section-heading"><div><span class="eyebrow">EXPLORE</span><h2>探索</h2></div><span class="muted">内容空间</span></div><div class="section-links">'+sitemap+'</div></section></div>';
  const right='<aside class="home-side-stack">'+calendarMarkup()+
  '<section class="content-block home-recent"><div class="section-heading"><div><span class="eyebrow">LATEST POSTS</span><h2>最新发布</h2></div><span class="muted">'+posts.length+' 条公开记录</span></div>'+(recent||'<div class="empty-state compact-empty"><p>新的记录，正在等待被写下。</p><button class="pill-white" id="home-login">登录 / 注册</button></div>')+'</section></aside>';
@@ -271,18 +273,71 @@ function downloadsMarkup(){
  return '<header class="feed-header"><h1>下载中心</h1><p>办公软件、科研工具、创作工具、游戏与模组，以及个人授权分享资源。每个分类都有独立分页，资源条目由管理员在管理后台维护。</p></header><section class="content-block"><div class="section-heading"><h2>资源分类</h2><span class="muted">'+categories.length+' 个已公开分类</span></div><div class="section-links download-category-grid">'+(cards||'<p class="muted">当前还没有已公开分类。管理员可在“管理后台 → 网站结构与分页管理”中新增栏目，并将父级选择为“下载中心”。</p>')+'</div></section><section class="content-block"><h2>下载与安全说明</h2><p>资源页面应标注官方来源、版本、平台、文件大小、校验值和再分发许可。仅公开官方安装包、可信镜像或站点所有者具有合法分发权的文件。</p><p class="muted">不提供未经授权的商业软件、游戏本体、付费数据库镜像或绕过版权保护的下载。</p></section>';
 }
 
+
+function buildAdminSectionsMarkup(){return '<header class="feed-header"><h1>管理后台</h1><p>所有修改均通过表单完成，不需要编辑代码。</p></header>'+
+'<section class="content-block" id="admin-home-profile"><h2>首页个人资料</h2><p>修改首页姓名、介绍、个人格言和教育经历。</p>'+profileAdminMarkup()+'</section>'+
+'<section class="content-block" id="admin-home-media"><div class="section-heading"><div><span class="eyebrow">HOMEPAGE MEDIA</span><h2>首页照片管理</h2></div></div><div class="oa-photo-preview" id="home-photo-preview"><span>尚未上传首页照片</span></div><label class="upload-control">选择首页合照<input id="home-photo-upload" type="file" accept="image/jpeg,image/png,image/webp"></label><p class="form-note">JPG / PNG / WebP，最大 5 MB。上传到公开空间后，所有访客都可看到。</p></section>'+
+'<section class="content-block" id="admin-dates"><div class="section-heading"><div><span class="eyebrow">IMPORTANT DATES</span><h2>重要日期与倒计时</h2></div><button class="pill-outline" id="date-add">新增日期</button></div><div id="date-admin-list">'+dateAdminListMarkup()+'</div>'+dateEditorMarkup()+'</section>'+
+'<section class="content-block" id="admin-awards"><div class="section-heading"><div><span class="eyebrow">HONORS & AWARDS</span><h2>荣誉证书与成长记录</h2></div><button class="pill-outline" id="award-add">新增荣誉</button></div><div id="award-admin-list">'+awardAdminListMarkup()+'</div>'+awardEditorMarkup()+'</section>'+
+'<section class="content-block" id="admin-social"><div class="section-heading"><div><span class="eyebrow">SOCIAL PROFILES</span><h2>社交平台管理</h2></div><button class="pill-outline" id="social-add">添加账号</button></div><div id="social-admin-list">'+socialAdminListMarkup()+'</div><form id="social-form" class="social-editor hidden"><input type="hidden" id="social-index"><label>平台<select id="social-platform"><option value="github">GitHub</option><option value="telegram">Telegram</option><option value="wechat">WeChat</option><option value="weibo">Weibo</option><option value="douyin">抖音 / TikTok</option><option value="bilibili">Bilibili</option><option value="xiaohongshu">小红书</option></select></label><label>显示名称<input id="social-name" required maxlength="40" placeholder="例如：GitHub · Untholionleen"></label><label>主页链接 / 联系地址<input id="social-url" required maxlength="500" placeholder="https://…"></label><label>图标图片地址（可留空）<input id="social-icon" maxlength="500" placeholder="https://…/icon.png"></label><label>或上传平台图标<input id="social-icon-file" type="file" accept="image/png,image/jpeg,image/webp,image/avif"></label><label>排序数字<input id="social-order" type="number" value="10" min="0" max="999"></label><label class="inline-check"><input id="social-public" type="checkbox" checked> 在首页公开展示</label><div class="form-actions"><button class="pill-white" type="submit">保存账号</button><button class="pill-outline" type="button" id="social-cancel">取消</button></div></form></section>'+
+'<section class="content-block" id="admin-pages"><h2>网站结构与分页管理</h2><p>新增栏目、嵌套子页面、内部页面、外部链接和内容区块；公开后自动出现在导航与网站地图。</p>'+pageAdminMarkup()+'</section>'+'<section class="content-block" id="admin-brand"><h2>站点品牌设置</h2>'+brandAdminMarkup()+'</section>'+'<section class="content-block" id="admin-media"><h2>媒体资源库</h2><p>上传图片、视频、音频、PDF、压缩包等文件，生成可嵌入页面的 HTTP/HTTPS 地址。</p>'+mediaAdminMarkup()+'</section>'+'<section class="content-block" id="admin-posts"><h2>文章与发布内容管理</h2><p>集中查看已发布文章和草稿，可编辑正文、调整栏目、切换公开状态、撤回或删除。</p>'+postAdminMarkup()+'</section>'+'<section class="content-block" id="admin-account"><h2>内容与账户</h2><button class="pill-white" id="oa-compose">新建记录</button> <button class="pill-outline" id="oa-security">账户安全</button> <button class="pill-outline" id="oa-invite">邀请成员</button></section>';}
+const adminPageFiles={dashboard:'index',homepage:'homepage',profile:'profile',homepageMedia:'homepage-media',dates:'dates',awards:'awards',social:'social',brand:'brand',pages:'pages',content:'content',media:'media',accounts:'accounts',system:'system'};
+function adminPageFile(key){return adminPageFiles[key]||'index';}
+const adminPages={
+ dashboard:{title:'管理总览',subtitle:'站点状态、待办事项与常用管理入口。'},
+ homepage:{title:'首页管理',subtitle:'个人展示区设置与内容维护入口。'},
+ profile:{title:'个人资料',subtitle:'姓名、中英文介绍、教育经历、个人格言与简介。'},
+ homepageMedia:{title:'首页图片',subtitle:'管理首页背景照片与公开展示图片。'},
+ dates:{title:'日历与倒计时',subtitle:'重要日期、纪念日、目标时间及首页倒计时。'},
+ awards:{title:'荣誉与证书',subtitle:'证书图片、颁发单位、日期、描述与公开范围。'},
+ social:{title:'社交账号',subtitle:'平台名称、主页地址、二维码、图标和排序。'},
+ brand:{title:'品牌设置',subtitle:'站点名称、Logo 地址与启动动画参数。'},
+ pages:{title:'网站结构与分页',subtitle:'栏目树、分页、外部链接、内容区块、检索与回收站。'},
+ content:{title:'文章与内容',subtitle:'文章撰写、富文本、附件、草稿、发布与撤回。'},
+ media:{title:'媒体与文件',subtitle:'图片、视频、音频、文档及分享资源管理。'},
+ accounts:{title:'账户与成员',subtitle:'邀请成员、账户安全与登录保护。'},
+ system:{title:'系统与安全',subtitle:'系统状态、数据保护、备份说明与安全边界。'}
+};
+function adminNavMarkup(active){return Object.entries(adminPages).map(([key,item])=>'<a class="admin-nav-link '+(key===active?'active':'')+'" href="./admin/'+adminPageFile(key)+'.html#oa"><b>'+escapeHTML(item.title)+'</b><small>'+escapeHTML(item.subtitle)+'</small></a>').join('');}
+function renderAdminDashboardMarkup(){
+ const cards=Object.entries(adminPages).filter(([key])=>key!=='dashboard').map(([key,item])=>'<a class="admin-dashboard-card" href="./admin/'+adminPageFile(key)+'.html#oa"><span class="admin-card-kicker">MANAGEMENT</span><b>'+escapeHTML(item.title)+'</b><small>'+escapeHTML(item.subtitle)+'</small><span class="admin-card-action">进入管理 →</span></a>').join('');
+ return '<section class="admin-dashboard-welcome"><span class="eyebrow">UL’S BLOG · ADMIN WORKSPACE</span><h2>管理工作台</h2><p>从这里管理网站内容、页面结构、媒体资源与账户安全。修改内容不需要编写代码。</p></section><section class="admin-dashboard-grid">'+cards+'</section><section class="content-block admin-system-note"><h2>工作原则</h2><p>先保存草稿，再预览，确认后发布。页面编辑器采用本地与 Supabase 双重草稿保存；正式发布仍以数据库权限和审核状态为准。</p><p class="muted">静态站点由 GitHub Pages 提供，Supabase 负责身份认证、数据库和文件存储。</p></section>';
+}
+function renderAdminHomeHubMarkup(){
+ const keys=['profile','homepageMedia','dates','awards','social','brand'];
+ const cards=keys.map(key=>'<a class="admin-dashboard-card" href="./admin/'+adminPageFile(key)+'.html#oa"><span class="admin-card-kicker">HOMEPAGE</span><b>'+escapeHTML(adminPages[key].title)+'</b><small>'+escapeHTML(adminPages[key].subtitle)+'</small><span class="admin-card-action">进入管理 →</span></a>').join('');
+ return '<section class="admin-dashboard-welcome"><span class="eyebrow">HOMEPAGE MANAGEMENT</span><h2>首页管理</h2><p>主页的每一个组件都有单独管理页面。保存后返回用户端即可查看更新结果。</p></section><section class="admin-dashboard-grid">'+cards+'</section>';
+}
+function renderAdminPageMarkup(page){
+ const selected=adminPages[page]?page:'dashboard';
+ const doc=new DOMParser().parseFromString(buildAdminSectionsMarkup(),'text/html');
+ const dateSection=[...doc.querySelectorAll('section.content-block')].find(x=>x.querySelector('h2')?.textContent.includes('重要日期'));
+ const awardSection=[...doc.querySelectorAll('section.content-block')].find(x=>x.querySelector('h2')?.textContent.includes('荣誉证书'));
+ if(dateSection)dateSection.id='admin-dates';
+ if(awardSection)awardSection.id='admin-awards';
+ const ids={
+  profile:['admin-home-profile'],
+  homepageMedia:['admin-home-media'],
+  dates:['admin-dates'],
+  awards:['admin-awards'],
+  social:['admin-social'],
+  brand:['admin-brand'],
+  pages:['admin-pages'],
+  content:['admin-posts'],
+  media:['admin-media'],
+  accounts:['admin-account']
+ };
+ const content=selected==='dashboard'?renderAdminDashboardMarkup():selected==='homepage'?renderAdminHomeHubMarkup():(ids[selected]||[]).map(id=>doc.getElementById(id)?.outerHTML||'').join('')||'<section class="content-block"><h2>系统与安全</h2><p>检查账户认证、RLS、存储桶、备份和部署状态。</p><div class="admin-system-grid"><div><b>静态部署</b><p>GitHub Pages · GitHub Actions</p></div><div><b>数据服务</b><p>Supabase Auth · Postgres · Storage</p></div><div><b>草稿保护</b><p>浏览器本地暂存 + Supabase 私有草稿表</p></div><div><b>安全要求</b><p>RLS、最小权限、MFA、审计与恢复演练</p></div></div><p class="form-note">本页只呈现已配置的系统信息，不将未验收功能标记为已完成。</p></section>';
+ const item=adminPages[selected];
+ return '<div class="admin-workspace"><aside class="admin-sidebar"><a class="admin-brand" href="./admin/index.html#oa"><span class="admin-ul-mark">UL</span><span><b>UL’s Blog</b><small>管理工作区</small></span></a><nav class="admin-main-nav" aria-label="管理功能">'+adminNavMarkup(selected)+'</nav><a class="admin-back-link" href="./index.html#home">← 返回用户端</a></aside><main class="admin-main"><header class="admin-page-header"><div><span class="eyebrow">ADMINISTRATION</span><h1>'+escapeHTML(item.title)+'</h1><p>'+escapeHTML(item.subtitle)+'</p></div><span class="admin-user-pill">'+escapeHTML(currentUser?.email||'已登录管理员')+'</span></header>'+content+'</main></div>';
+}
+
 async function render(){const timeline=$('#timeline');if(!db){timeline.innerHTML=currentView==='home'?homeMarkup():'<div class="empty-state"><h2>此页面暂时无法连接</h2><p>主页仍可浏览；账户、发布和实时数据服务暂不可用。</p></div>';return}
 if(currentView.startsWith('media-')){await renderSharedMedia(currentView.slice(6));}
 else if(currentView.startsWith('post-')){await renderSharedPost(currentView.slice(5));}
 else if(currentView==='home'){timeline.innerHTML=homeMarkup();}
 else if(currentView==='downloads'){timeline.innerHTML=downloadsMarkup();}
-else if(currentView==='oa'){if(!currentUser||!['owner','admin'].includes(currentRole)){timeline.innerHTML='<div class="empty-state"><h2>管理后台</h2><p>此区域仅对站点所有者和获授权管理员开放。</p><button class="pill-white" id="oa-login">登录 / 注册</button></div>';return}timeline.innerHTML='<header class="feed-header"><h1>管理后台</h1><p>所有修改均通过表单完成，不需要编辑代码。</p></header>'+
-'<section class="content-block"><h2>首页个人资料</h2><p>修改首页姓名、介绍、个人格言和教育经历。</p>'+profileAdminMarkup()+'</section>'+
-'<section class="content-block"><div class="section-heading"><div><span class="eyebrow">HOMEPAGE MEDIA</span><h2>首页照片管理</h2></div></div><div class="oa-photo-preview" id="home-photo-preview"><span>尚未上传首页照片</span></div><label class="upload-control">选择首页合照<input id="home-photo-upload" type="file" accept="image/jpeg,image/png,image/webp"></label><p class="form-note">JPG / PNG / WebP，最大 5 MB。上传到公开空间后，所有访客都可看到。</p></section>'+
-'<section class="content-block"><div class="section-heading"><div><span class="eyebrow">IMPORTANT DATES</span><h2>重要日期与倒计时</h2></div><button class="pill-outline" id="date-add">新增日期</button></div><div id="date-admin-list">'+dateAdminListMarkup()+'</div>'+dateEditorMarkup()+'</section>'+
-'<section class="content-block"><div class="section-heading"><div><span class="eyebrow">HONORS & AWARDS</span><h2>荣誉证书与成长记录</h2></div><button class="pill-outline" id="award-add">新增荣誉</button></div><div id="award-admin-list">'+awardAdminListMarkup()+'</div>'+awardEditorMarkup()+'</section>'+
-'<section class="content-block"><div class="section-heading"><div><span class="eyebrow">SOCIAL PROFILES</span><h2>社交平台管理</h2></div><button class="pill-outline" id="social-add">添加账号</button></div><div id="social-admin-list">'+socialAdminListMarkup()+'</div><form id="social-form" class="social-editor hidden"><input type="hidden" id="social-index"><label>平台<select id="social-platform"><option value="github">GitHub</option><option value="telegram">Telegram</option><option value="wechat">WeChat</option><option value="weibo">Weibo</option><option value="douyin">抖音 / TikTok</option><option value="bilibili">Bilibili</option><option value="xiaohongshu">小红书</option></select></label><label>显示名称<input id="social-name" required maxlength="40" placeholder="例如：GitHub · Untholionleen"></label><label>主页链接 / 联系地址<input id="social-url" required maxlength="500" placeholder="https://…"></label><label>图标图片地址（可留空）<input id="social-icon" maxlength="500" placeholder="https://…/icon.png"></label><label>或上传平台图标<input id="social-icon-file" type="file" accept="image/png,image/jpeg,image/webp,image/avif"></label><label>排序数字<input id="social-order" type="number" value="10" min="0" max="999"></label><label class="inline-check"><input id="social-public" type="checkbox" checked> 在首页公开展示</label><div class="form-actions"><button class="pill-white" type="submit">保存账号</button><button class="pill-outline" type="button" id="social-cancel">取消</button></div></form></section>'+
-'<section class="content-block"><h2>网站结构与分页管理</h2><p>新增栏目、嵌套子页面、内部页面、外部链接和内容区块；公开后自动出现在导航与网站地图。</p>'+pageAdminMarkup()+'</section>'+'<section class="content-block"><h2>站点品牌设置</h2>'+brandAdminMarkup()+'</section>'+'<section class="content-block"><h2>媒体资源库</h2><p>上传图片、视频、音频、PDF、压缩包等文件，生成可嵌入页面的 HTTPS 地址。</p>'+mediaAdminMarkup()+'</section>'+'<section class="content-block"><h2>文章与发布内容管理</h2><p>集中查看已发布文章和草稿，可编辑正文、调整栏目、切换公开状态、撤回或删除。</p>'+postAdminMarkup()+'</section>'+'<section class="content-block"><h2>内容与账户</h2><button class="pill-white" id="oa-compose">新建记录</button> <button class="pill-outline" id="oa-security">账户安全</button> <button class="pill-outline" id="oa-invite">邀请成员</button></section>';}
+else if(currentView==='oa'){if(!currentUser||!['owner','admin'].includes(currentRole)){timeline.innerHTML='<div class="empty-state"><h2>管理后台</h2><p>此区域仅对站点所有者和获授权管理员开放。</p><button class="pill-white" id="oa-login">登录 / 注册</button></div>';return}timeline.innerHTML=renderAdminPageMarkup(document.body.dataset.adminPage||'dashboard');}
 else if(sitePages.some(p=>p.slug===currentView&&p.is_public&&p.status==='published'&&!p.deleted_at)){const page=sitePages.find(p=>p.slug===currentView&&p.is_public&&p.status==='published'&&!p.deleted_at);currentPage=page;timeline.innerHTML=pageMarkup(page);}
 else{const page=sitePages.find(p=>p.slug===currentView&&p.is_public&&p.status==='published'&&!p.deleted_at);const list=page?postsForPage(page):posts.filter(p=>p.section===currentView||p.category===currentView);timeline.innerHTML=page?pageMarkup(page):intro(currentView)+(list.length?list.map(postCard).join(''):'<div class="empty-state"><img class="empty-mark" src="./assets/ul-mark.svg?v=7" alt="UL"><h2>这里还没有公开记录。</h2><p>登录后可以在这个板块发布第一条内容。</p></div>');}
 wireButtons();}
@@ -347,30 +402,30 @@ function profileAdminMarkup(){const e=(homeProfile.education||[]).map(x=>[x.peri
 function dateAdminListMarkup(){return adminDates.map((d,i)=>'<div class="management-row"><div><b>'+escapeHTML(d.title)+'</b><small>'+dateText(d.event_date)+' · '+(d.is_public?'首页公开':'仅管理员可见')+'</small></div><div class="social-row-actions"><button type="button" data-date-edit="'+i+'">编辑</button><button type="button" data-date-delete="'+i+'">删除</button></div></div>').join('')||'<p class="muted">尚未添加重要日期。</p>';}
 function dateEditorMarkup(){return '<form id="date-form" class="social-editor hidden"><input type="hidden" id="date-id"><label>日期名称<input id="date-title" required maxlength="100"></label><label>目标日期<input id="date-event" type="date" required></label><label>说明<input id="date-description" maxlength="300"></label><label class="inline-check"><input id="date-public" type="checkbox" checked> 首页公开显示</label><div class="form-actions"><button class="pill-white" type="submit">保存日期</button><button class="pill-outline" type="button" id="date-cancel">取消</button></div></form>';}
 function awardAdminListMarkup(){return adminAwards.map((a,i)=>'<div class="management-row"><div><b>'+escapeHTML(a.title)+'</b><small>'+escapeHTML(a.issuer||'未填写颁发单位')+' · '+(a.is_public?'首页公开':'仅管理员可见')+'</small></div><div class="social-row-actions"><button type="button" data-award-edit="'+i+'">编辑</button><button type="button" data-award-delete="'+i+'">删除</button></div></div>').join('')||'<p class="muted">尚未添加荣誉记录。</p>';}
-function awardEditorMarkup(){return '<form id="award-form" class="social-editor hidden"><input type="hidden" id="award-id"><label>荣誉或证书名称<input id="award-title" required maxlength="160"></label><label>颁发单位<input id="award-issuer" maxlength="160"></label><label>获得日期<input id="award-date" type="date"></label><label>图片网址（可选）<input id="award-image" maxlength="600" placeholder="https://…"></label><label>或直接上传证书图片<input id="award-image-file" type="file" accept="image/jpeg,image/png,image/webp" ></label><div id="award-image-preview" class="oa-image-preview">尚未选择证书图片</div><label>说明<textarea id="award-description" rows="3" maxlength="1000"></textarea></label><label class="inline-check"><input id="award-public" type="checkbox" checked> 首页公开展示</label><div class="form-actions"><button class="pill-white" type="submit">保存荣誉</button><button class="pill-outline" type="button" id="award-cancel">取消</button></div><p class="form-note">公开荣誉图片会放入公开媒体空间；不公开的荣誉图片放入私有证书空间。</p></form>';}
+function awardEditorMarkup(){return '<form id="award-form" class="social-editor hidden"><input type="hidden" id="award-id"><label>荣誉或证书名称<input id="award-title" required maxlength="160"></label><label>颁发单位<input id="award-issuer" maxlength="160"></label><label>获得日期<input id="award-date" type="date"></label><label>图片网址（可选）<input id="award-image" maxlength="600" placeholder="https://… 或 http://…"></label><label>或直接上传证书图片<input id="award-image-file" type="file" accept="image/jpeg,image/png,image/webp" ></label><div id="award-image-preview" class="oa-image-preview">尚未选择证书图片</div><label>说明<textarea id="award-description" rows="3" maxlength="1000"></textarea></label><label class="inline-check"><input id="award-public" type="checkbox" checked> 首页公开展示</label><div class="form-actions"><button class="pill-white" type="submit">保存荣誉</button><button class="pill-outline" type="button" id="award-cancel">取消</button></div><p class="form-note">公开荣誉图片会放入公开媒体空间；不公开的荣誉图片放入私有证书空间。</p></form>';}
 function pageMarkup(p){
  const blocks=Array.isArray(p.blocks)?p.blocks:[];
  const children=sitePages.filter(x=>x.parent_id===p.id&&x.is_public&&x.status==='published'&&!x.deleted_at).sort((x,y)=>(x.sort_order||0)-(y.sort_order||0));
  const childMarkup=children.length?'<section class="content-block"><h2>下设页面</h2><div class="section-links">'+children.map(x=>'<a href="#'+escapeHTML(x.slug)+'" data-view="'+escapeHTML(x.slug)+'"><b>'+escapeHTML(x.title)+'</b><small>'+escapeHTML(x.summary||'打开分页')+'</small></a>').join('')+'</div></section>':'';
  const body=blocks.map(block=>{
-  const text=escapeHTML(block.text||''),url=/^https:\/\//i.test(block.url||'')?escapeHTML(block.url):'';
+  const text=escapeHTML(block.text||''),url=/^https?:\/\//i.test(block.url||'')?escapeHTML(block.url):'';
   if(block.type==='heading')return '<h2 class="page-block-heading">'+text+'</h2>';
   if(block.type==='quote')return '<blockquote class="page-quote">'+text.replace(/\n/g,'<br>')+'</blockquote>';
   if(block.type==='image'&&url)return '<figure class="page-media"><img loading="lazy" src="'+url+'" alt="'+escapeHTML(block.caption||'')+'"><figcaption>'+escapeHTML(block.caption||'')+'</figcaption></figure>';
-  if(block.type==='gallery'&&Array.isArray(block.urls))return '<div class="page-gallery">'+block.urls.filter(x=>/^https:\/\//i.test(x)).map(x=>'<img loading="lazy" src="'+escapeHTML(x)+'" alt="'+escapeHTML(block.caption||'')+'">').join('')+'</div>';
+  if(block.type==='gallery'&&Array.isArray(block.urls))return '<div class="page-gallery">'+block.urls.filter(x=>/^https?:\/\//i.test(x)).map(x=>'<img loading="lazy" src="'+escapeHTML(x)+'" alt="'+escapeHTML(block.caption||'')+'">').join('')+'</div>';
   if(block.type==='video'&&url)return '<figure class="page-media"><video controls preload="metadata" playsinline src="'+url+'"></video><figcaption>'+escapeHTML(block.caption||'')+'</figcaption></figure>';
   if(block.type==='audio'&&url)return '<figure class="page-media"><audio controls preload="metadata" src="'+url+'"></audio><figcaption>'+escapeHTML(block.caption||'')+'</figcaption></figure>';
   if(block.type==='link'&&url)return '<p><a class="page-link" href="'+url+'" target="_blank" rel="noopener noreferrer">'+escapeHTML(block.label||'打开链接')+'</a></p>';
   if(block.type==='button'&&url)return '<p><a class="page-action-button" href="'+url+'" target="_blank" rel="noopener noreferrer">'+escapeHTML(block.label||'打开网页')+'</a></p>';
   if(block.type==='download'&&url)return '<p class="page-download"><a class="page-action-button" href="'+url+'" target="_blank" rel="noopener noreferrer" download>'+escapeHTML(block.label||'下载文件')+'</a></p>';
-  if(block.type==='card'&&url)return '<a class="page-resource-card" href="'+url+'" target="_blank" rel="noopener noreferrer">'+(block.image&&/^https:\/\//i.test(block.image)?'<img src="'+escapeHTML(block.image)+'" alt="">':'')+'<span><b>'+escapeHTML(block.title||block.label||'资源入口')+'</b><small>'+escapeHTML(block.text||'打开资源详情')+'</small></span></a>';
+  if(block.type==='card'&&url)return '<a class="page-resource-card" href="'+url+'" target="_blank" rel="noopener noreferrer">'+(block.image&&/^https?:\/\//i.test(block.image)?'<img src="'+escapeHTML(block.image)+'" alt="">':'')+'<span><b>'+escapeHTML(block.title||block.label||'资源入口')+'</b><small>'+escapeHTML(block.text||'打开资源详情')+'</small></span></a>';
   if(block.type==='divider')return '<hr class="page-divider">';
   return '<p class="page-paragraph">'+text.replace(/\n/g,'<br>')+'</p>';
  }).join('');
  const path=shareEndpoint('page',{slug:p.slug});
   const sectionPosts=postsForPage(p);
   const postFeed=sectionPosts.length?'<section class="content-block page-post-feed"><div class="section-heading"><div><span class="eyebrow">LATEST ARTICLES</span><h2>栏目文章</h2></div><span class="muted">'+sectionPosts.length+' 篇公开文章</span></div>'+sectionPosts.map(postCard).join('')+'</section>':'';
- return '<header class="feed-header"><h1>'+escapeHTML(p.title)+'</h1><p>'+escapeHTML(p.summary||'')+'</p><div class="page-header-actions"><button type="button" class="pill-outline" data-share-url="'+escapeHTML(path)+'" data-share-title="'+escapeHTML(p.title)+'">分享此页面</button></div></header><article class="content-block page-content">'+(p.cover_url&&/^https:\/\//i.test(p.cover_url)?'<img class="page-cover" src="'+escapeHTML(p.cover_url)+'" alt="">':'')+(body||'<p class="muted">此页面暂时没有发布内容。</p>')+'</article>'+childMarkup+postFeed;
+ return '<header class="feed-header"><h1>'+escapeHTML(p.title)+'</h1><p>'+escapeHTML(p.summary||'')+'</p><div class="page-header-actions"><button type="button" class="pill-outline" data-share-url="'+escapeHTML(path)+'" data-share-title="'+escapeHTML(p.title)+'">分享此页面</button></div></header><article class="content-block page-content">'+(p.cover_url&&/^https?:\/\//i.test(p.cover_url)?'<img class="page-cover" src="'+escapeHTML(p.cover_url)+'" alt="">':'')+(body||'<p class="muted">此页面暂时没有发布内容。</p>')+'</article>'+childMarkup+postFeed;
 }
 function renderPageAdminList(){
  const list=$('#page-admin-list');if(!list)return;
@@ -405,17 +460,17 @@ function pageBlockRowMarkup(block,index){
  const label=({heading:'标题',text:'正文',quote:'引用',image:'图片',gallery:'图片组',video:'视频',audio:'音频',link:'链接',download:'下载文件',button:'按钮',card:'资源卡片',divider:'分隔线'}[type]||type);
  let fields='';
  if(['heading','text','quote'].includes(type))fields='<label>'+label+'内容'+(type==='heading'?'<input data-field="text" maxlength="180" value="'+escapeHTML(block.text||'')+'">':'<textarea data-field="text" rows="'+(type==='text'?5:3)+'" maxlength="12000">'+escapeHTML(block.text||'')+'</textarea>')+'</label>';
- if(['image','video','audio'].includes(type))fields+='<label>媒体 HTTPS 地址<input data-field="url" type="url" value="'+escapeHTML(block.url||'')+'" placeholder="上传后自动填写，也可以粘贴 HTTPS 地址"></label><label>或直接上传文件<input data-block-file type="file" accept="'+(type==='image'?'image/jpeg,image/png,image/webp,image/gif':type==='video'?'video/mp4,video/webm':'audio/mpeg,audio/mp4,audio/ogg')+'"></label><label>说明文字<input data-field="caption" maxlength="300" value="'+escapeHTML(block.caption||'')+'"></label>';
- if(type==='gallery')fields+='<label>图片地址（每行一个 HTTPS 地址）<textarea data-field="urls" rows="4" placeholder="上传多张图片或逐行粘贴地址">'+escapeHTML((block.urls||[]).join('\n'))+'</textarea></label><label>图片说明<input data-field="caption" maxlength="300" value="'+escapeHTML(block.caption||'')+'"></label><label>批量上传图片<input data-gallery-files type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple></label>';
+ if(['image','video','audio'].includes(type))fields+='<label>媒体 HTTP/HTTPS 地址<input data-field="url" type="url" value="'+escapeHTML(block.url||'')+'" placeholder="上传后自动填写，也可以粘贴 HTTP/HTTPS 地址"></label><label>或直接上传文件<input data-block-file type="file" accept="'+(type==='image'?'image/jpeg,image/png,image/webp,image/gif':type==='video'?'video/mp4,video/webm':'audio/mpeg,audio/mp4,audio/ogg')+'"></label><label>说明文字<input data-field="caption" maxlength="300" value="'+escapeHTML(block.caption||'')+'"></label>';
+ if(type==='gallery')fields+='<label>图片地址（每行一个 HTTP/HTTPS 地址）<textarea data-field="urls" rows="4" placeholder="上传多张图片或逐行粘贴地址">'+escapeHTML((block.urls||[]).join('\n'))+'</textarea></label><label>图片说明<input data-field="caption" maxlength="300" value="'+escapeHTML(block.caption||'')+'"></label><label>批量上传图片<input data-gallery-files type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple></label>';
  if(type==='download')fields+='<label>或直接上传下载文件<input data-block-file type="file" accept="application/pdf,application/zip,application/x-zip-compressed,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.openxmlformats-officedocument.presentationml.presentation,application/msword,application/vnd.ms-excel,application/vnd.ms-powerpoint,text/plain,text/csv"></label>';
- if(['link','download','button'].includes(type))fields+='<label>显示文字<input data-field="label" maxlength="160" value="'+escapeHTML(block.label||'')+'"></label><label>目标地址（HTTPS）<input data-field="url" type="url" value="'+escapeHTML(block.url||'')+'" placeholder="https://…"></label>';
- if(type==='card')fields+='<label>卡片标题<input data-field="title" maxlength="160" value="'+escapeHTML(block.title||'')+'"></label><label>卡片说明<textarea data-field="text" rows="2" maxlength="600">'+escapeHTML(block.text||'')+'</textarea></label><label>跳转地址（HTTPS）<input data-field="url" type="url" value="'+escapeHTML(block.url||'')+'" placeholder="https://…"></label><label>卡片图片地址（可选）<input data-field="image" type="url" value="'+escapeHTML(block.image||'')+'" placeholder="https://…"></label>';
+ if(['link','download','button'].includes(type))fields+='<label>显示文字<input data-field="label" maxlength="160" value="'+escapeHTML(block.label||'')+'"></label><label>目标地址（HTTP/HTTPS）<input data-field="url" type="url" value="'+escapeHTML(block.url||'')+'" placeholder="https://… 或 http://…"></label>';
+ if(type==='card')fields+='<label>卡片标题<input data-field="title" maxlength="160" value="'+escapeHTML(block.title||'')+'"></label><label>卡片说明<textarea data-field="text" rows="2" maxlength="600">'+escapeHTML(block.text||'')+'</textarea></label><label>跳转地址（HTTP/HTTPS）<input data-field="url" type="url" value="'+escapeHTML(block.url||'')+'" placeholder="https://… 或 http://…"></label><label>卡片图片地址（可选）<input data-field="image" type="url" value="'+escapeHTML(block.image||'')+'" placeholder="https://… 或 http://…"></label>';
  if(type==='divider')fields='<p class="form-note">用于在页面中插入一条视觉分隔线。</p>';
  return '<article class="page-block-row" data-block-row data-block-type="'+type+'"><div class="page-block-row-head"><b>'+index+'. '+label+'</b><button type="button" data-block-remove>移除区块</button></div><div class="page-block-fields">'+fields+'</div></article>';
 }
 function pageBlockEditorMarkup(){return '<div id="page-block-editor" class="page-block-editor">'+pageEditorBlocks.map((block,i)=>pageBlockRowMarkup(block,i+1)).join('')+'</div><div class="page-block-add-row"><select id="page-block-new-type"><option value="text">正文段落</option><option value="heading">标题</option><option value="quote">引用</option><option value="image">单张图片</option><option value="gallery">图片组</option><option value="video">视频</option><option value="audio">音频</option><option value="link">文字链接</option><option value="button">按钮链接</option><option value="card">资源卡片</option><option value="download">下载文件</option><option value="divider">分隔线</option></select><button type="button" class="pill-outline" id="page-block-add">添加内容区块</button></div>';}
 function pageAdminMarkup(){
- const parentOptions=sitePages.filter(p=>!p.deleted_at).map(p=>'<option value="'+p.id+'">'+escapeHTML(p.title)+' /'+escapeHTML(p.slug)+'</option>').join('');
+ const roots=sitePages.filter(p=>!p.deleted_at&&!p.parent_id),parentOptions=roots.map(root=>'<optgroup label="'+escapeHTML(root.title)+'"><option value="'+root.id+'">'+escapeHTML(root.title)+'（一级）</option>'+sitePages.filter(p=>p.parent_id===root.id&&!p.deleted_at).map(p=>'<option value="'+p.id+'">'+escapeHTML(p.title)+'（二级）</option>').join('')+'</optgroup>').join('')||'<option value="">暂无一级栏目，请先创建栏目</option>';
  return `<div class="page-manager-shell">
   <div class="page-manager-toolbar">
    <input id="page-search" type="search" placeholder="搜索标题、路径或简介">
@@ -428,13 +483,13 @@ function pageAdminMarkup(){
    <input type="hidden" id="page-id">
    <label>页面标题<input id="page-title-input" maxlength="120" required></label>
    <label>系统自动编号<input id="page-slug" pattern="[a-z0-9][a-z0-9-]{1,79}" maxlength="80" required readonly></label><p class="form-note">编号按父级栏目自动生成；编辑已有页面时保留原编号，避免旧链接失效。</p>
-   <label>父级页面<select id="page-parent"><option value="">顶级栏目</option>${parentOptions}</select></label>
+   <label>父级页面检索<input id="page-parent-search" type="search" placeholder="搜索一级、二级栏目名称或路径"></label><label>父级页面<select id="page-parent"><option value="">顶级栏目（无父级）</option>${parentOptions}</select></label><p class="form-note">按一级栏目分组，最多选择到二级栏目；可先检索，再选择目标目录。</p>
    <label>页面类型<select id="page-type"><option value="collection">栏目 / 目录页</option><option value="page">内容页</option><option value="link">外部链接直达页</option></select></label>
-   <label>页面简介<input id="page-summary" maxlength="500"></label><label>导航图标 HTTPS 地址（可选）<input id="page-icon" type="url" placeholder="可以留空，系统会使用栏目首字"></label><label>或上传导航图标<input id="page-icon-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif"></label>
-   <label>外部链接（HTTPS）<input id="page-url" type="url" placeholder="https://"></label>
-   <label>封面图地址（HTTPS，可选）<input id="page-cover" type="url" placeholder="上传后粘贴媒体库链接"></label>
+   <label>页面简介<input id="page-summary" maxlength="500"></label><label>导航图标 HTTP/HTTPS 地址（可选）<input id="page-icon" type="url" placeholder="可以留空，系统会使用栏目首字"></label><label>或上传导航图标<input id="page-icon-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif"></label>
+   <label>外部链接（HTTP/HTTPS）<input id="page-url" type="url" placeholder="https://"></label>
+   <label>封面图地址（HTTP/HTTPS，可选）<input id="page-cover" type="url" placeholder="上传后粘贴媒体库链接"></label>
    <label>或上传封面图<input id="page-cover-file" type="file" accept="image/jpeg,image/png,image/webp,image/gif"></label>
-   <div class="form-note">页面内容使用下方区块搭建器。不执行自定义 HTML/JavaScript，避免内容注入。</div>
+   <div class="form-note">页面内容使用下方区块搭建器。不执行自定义 HTML/JavaScript，避免内容注入。</div><p class="form-note http-resource-note">安全提示：HTTP 资源不加密；在本站 HTTPS 页面内嵌加载时，浏览器可能按混合内容规则阻止。敏感信息请只使用 HTTPS。</p><p id="page-draft-status" class="form-note" aria-live="polite">编辑时自动保存到本机，并同步到 Supabase 私有草稿区。</p>
    <div id="page-blocks-host">${pageBlockEditorMarkup()}</div>
    <div class="form-actions"><label class="inline-check"><input id="page-nav" type="checkbox" checked> 显示在主导航</label><label class="inline-check"><input id="page-public" type="checkbox"> 保存并公开发布</label></div>
    <div class="form-actions"><button class="pill-white" type="submit">保存页面</button><button class="pill-outline" type="button" id="page-cancel">取消</button></div>
@@ -443,14 +498,14 @@ function pageAdminMarkup(){
   <button class="pill-white" type="button" id="page-add">新增栏目 / 分页</button>
  </div>`;
 }
-function editPage(id){
+async function editPage(id){
  const p=sitePages.find(x=>x.id===id);if(!p)return;
  const form=$('#page-form');form.reset();$('#page-id').value=p.id;$('#page-title-input').value=p.title;$('#page-slug').value=p.slug;$('#page-slug').readOnly=true;
  $('#page-parent').value=p.parent_id||'';$('#page-type').value=p.page_type;$('#page-summary').value=p.summary||'';
  $('#page-url').value=p.external_url||'';$('#page-cover').value=p.cover_url||'';$('#page-icon').value=p.icon_url||'';$('#page-order')?.remove();
  $('#page-nav').checked=!!p.show_in_nav;$('#page-public').checked=!!p.is_public;
  pageEditorBlocks=Array.isArray(p.blocks)?JSON.parse(JSON.stringify(p.blocks)):[];
- $('#page-blocks-host').innerHTML=pageBlockEditorMarkup();form.classList.remove('hidden');form.scrollIntoView({behavior:'smooth',block:'start'});wirePageBlockEditor();
+ $('#page-blocks-host').innerHTML=pageBlockEditorMarkup();form.classList.remove('hidden');form.scrollIntoView({behavior:'smooth',block:'start'});wirePageBlockEditor();await restorePageDraft();
 }
 function readPageBlocks(){
  return [...document.querySelectorAll('[data-block-row]')].map(row=>{
@@ -492,13 +547,81 @@ function wirePageBlockEditor(){
   wirePageBlockEditor();
  };
 }
+
+let pageDraftTimer=null,pageDraftLatest=null,pageDraftCloudBusy=false,pageDraftCloudPromise=Promise.resolve();
+function pageDraftKey(){return 'site-page:'+($('#page-id')?.value||'new');}
+function pageDraftLocalKey(key){return 'ulblog:'+String(currentUser?.id||'guest')+':'+key;}
+function readPageDraftSnapshot(){
+ const form=$('#page-form');if(!form)return null;
+ const fields={};form.querySelectorAll('input:not([type=file]),textarea,select').forEach(el=>{if(el.id)fields[el.id]=el.type==='checkbox'?el.checked:el.value;});
+ return {draftKey:pageDraftKey(),entityId:$('#page-id')?.value||null,fields,blocks:readPageBlocks(),updatedAt:new Date().toISOString()};
+}
+function persistPageDraftLocal(snapshot){
+ if(!snapshot)return;
+ try{localStorage.setItem(pageDraftLocalKey(snapshot.draftKey),JSON.stringify(snapshot));}catch(error){console.warn('Local page draft unavailable:',error);}
+ const status=$('#page-draft-status');if(status)status.textContent='本地草稿已保存 · 云端同步中…';
+}
+async function persistPageDraftCloud(snapshot){
+ if(!snapshot||!db||!currentUser)return false;
+ if(!['owner','admin'].includes(currentRole))return false;
+ pageDraftCloudBusy=true;
+ try{
+  const {error}=await db.from('site_editor_drafts').upsert({user_id:currentUser.id,draft_key:snapshot.draftKey,entity_type:'site_page',entity_id:snapshot.entityId,payload:{fields:snapshot.fields,blocks:snapshot.blocks},updated_at:snapshot.updatedAt},{onConflict:'user_id,draft_key'});
+  if(error)throw error;
+  const status=$('#page-draft-status');if(status)status.textContent='本地与云端草稿均已保存 · '+new Date(snapshot.updatedAt).toLocaleTimeString();
+  return true;
+ }catch(error){
+  console.warn('Cloud page draft sync failed:',error);
+  const status=$('#page-draft-status');if(status)status.textContent='本地草稿已保存 · 云端暂未同步（可稍后重试）';
+  return false;
+ }finally{pageDraftCloudBusy=false;}
+}
+function schedulePageDraftSave(){
+ const form=$('#page-form');if(!form||form.classList.contains('hidden'))return;
+ const snapshot=readPageDraftSnapshot();pageDraftLatest=snapshot;persistPageDraftLocal(snapshot);
+ clearTimeout(pageDraftTimer);pageDraftTimer=setTimeout(()=>{pageDraftCloudPromise=persistPageDraftCloud(pageDraftLatest);},1200);
+}
+function flushPageDraft(){
+ const form=$('#page-form');if(!form||form.classList.contains('hidden'))return;
+ const snapshot=readPageDraftSnapshot();pageDraftLatest=snapshot;persistPageDraftLocal(snapshot);clearTimeout(pageDraftTimer);
+ pageDraftCloudPromise=persistPageDraftCloud(snapshot);
+}
+window.__ulBlogFlushPageDraft=flushPageDraft;
+async function restorePageDraft(){
+ const form=$('#page-form');if(!form||form.classList.contains('hidden'))return;
+ const key=pageDraftKey(),localKey=pageDraftLocalKey(key);
+ let local=null,cloud=null;
+ try{local=JSON.parse(localStorage.getItem(localKey)||'null');}catch{}
+ if(db&&currentUser&&['owner','admin'].includes(currentRole)){
+  try{const {data,error}=await db.from('site_editor_drafts').select('payload,updated_at,entity_id').eq('user_id',currentUser.id).eq('draft_key',key).maybeSingle();if(!error&&data)cloud={draftKey:key,entityId:data.entity_id,fields:data.payload?.fields||{},blocks:data.payload?.blocks||[],updatedAt:data.updated_at};}catch(error){console.warn('Cloud draft restore unavailable:',error);}
+ }
+ const saved=cloud&&(!local||new Date(cloud.updatedAt)>new Date(local.updatedAt))?cloud:local;
+ if(!saved?.fields)return;
+ if(!confirm('发现页面「'+(saved.fields['page-title-input']||'未命名页面')+'」的未完成草稿，保存时间：'+new Date(saved.updatedAt).toLocaleString()+'。是否恢复？'))return;
+ Object.entries(saved.fields).forEach(([id,value])=>{const el=$('#'+id);if(el){if(el.type==='checkbox')el.checked=!!value;else el.value=value;}});
+ pageEditorBlocks=Array.isArray(saved.blocks)?saved.blocks:[];
+ $('#page-blocks-host').innerHTML=pageBlockEditorMarkup();form.classList.remove('hidden');wirePageBlockEditor();
+ const status=$('#page-draft-status');if(status)status.textContent=cloud&&saved===cloud?'已从 Supabase 云端恢复草稿':'已从本机恢复草稿';
+}
+async function clearPageDraft(key){
+ const draftKey=key||pageDraftKey();try{localStorage.removeItem(pageDraftLocalKey(draftKey));}catch{}
+ clearTimeout(pageDraftTimer);pageDraftLatest=null;try{await pageDraftCloudPromise;}catch{}
+ if(db&&currentUser){const {error}=await db.from('site_editor_drafts').delete().eq('user_id',currentUser.id).eq('draft_key',draftKey);if(error)console.warn('Cloud draft cleanup failed:',error);}
+}
+function wirePageDraftPersistence(){
+ const form=$('#page-form');if(!form||form.dataset.draftWired==='yes')return;form.dataset.draftWired='yes';
+ form.addEventListener('input',schedulePageDraftSave);form.addEventListener('change',schedulePageDraftSave);
+ if(!window.__ulBlogDraftLifecycleWired){window.__ulBlogDraftLifecycleWired=true;document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')flushPageDraft();});window.addEventListener('pagehide',flushPageDraft);}
+}
 function wireSitePageManager(){
  const form=$('#page-form');if(!form)return;
  const search=$('#page-search'),size=$('#page-page-size');
  if(search)search.oninput=()=>{pageListPage=1;renderPageAdminList();};
  if(size)size.onchange=()=>{pageListSize=size.value;pageListPage=1;renderPageAdminList();};
- $('#page-add').onclick=()=>{form.reset();$('#page-id').value='';$('#page-cover').value='';$('#page-icon').value='';$('#page-public').checked=false;$('#page-slug').readOnly=true;$('#page-slug').value=nextPageSlug($('#page-parent').value||null);pageEditorBlocks=[];$('#page-blocks-host').innerHTML=pageBlockEditorMarkup();form.classList.remove('hidden');wirePageBlockEditor();form.scrollIntoView({behavior:'smooth',block:'start'});};$('#page-parent').onchange=()=>{if(!$('#page-id').value)$('#page-slug').value=nextPageSlug($('#page-parent').value||null);};
- $('#page-cancel').onclick=()=>form.classList.add('hidden');
+  const parentSearch=$('#page-parent-search'),parentSelect=$('#page-parent');
+  if(parentSearch&&parentSelect)parentSearch.oninput=()=>{const q=parentSearch.value.trim().toLowerCase();[...parentSelect.options].forEach(o=>{if(!o.value)return;o.hidden=!!q&&!o.textContent.toLowerCase().includes(q)&&!o.parentElement.label.toLowerCase().includes(q);});[...parentSelect.querySelectorAll('optgroup')].forEach(g=>{g.hidden=[...g.options].every(o=>o.hidden);});};
+ $('#page-add').onclick=async()=>{form.reset();$('#page-id').value='';$('#page-cover').value='';$('#page-icon').value='';$('#page-public').checked=false;$('#page-slug').readOnly=true;$('#page-slug').value=nextPageSlug($('#page-parent').value||null);pageEditorBlocks=[];$('#page-blocks-host').innerHTML=pageBlockEditorMarkup();form.classList.remove('hidden');wirePageBlockEditor();form.scrollIntoView({behavior:'smooth',block:'start'});await restorePageDraft();};$('#page-parent').onchange=()=>{if(!$('#page-id').value)$('#page-slug').value=nextPageSlug($('#page-parent').value||null);};
+ $('#page-cancel').onclick=()=>{flushPageDraft();form.classList.add('hidden');say('编辑已收起，未完成内容保留为草稿。');};
  $('#page-icon-file').onchange=async()=>{
   const file=$('#page-icon-file').files?.[0];if(!file)return;
   if(file.size>2*1024*1024){say('导航图标最大 2 MB');$('#page-icon-file').value='';return;}
@@ -508,7 +631,7 @@ function wireSitePageManager(){
   const file=$('#page-cover-file').files?.[0];if(!file)return;
   try{$('#page-cover').value=await uploadPageMedia(file,'covers');say('封面图已上传');}catch(error){say('封面上传失败：'+error.message);}finally{$('#page-cover-file').value='';}
  };
- wirePageBlockEditor();renderPageAdminList();renderPageTrash();
+ wirePageBlockEditor();wirePageDraftPersistence();renderPageAdminList();renderPageTrash();
  form.onsubmit=async event=>{
   event.preventDefault();
   try{
@@ -519,12 +642,14 @@ function wireSitePageManager(){
    for(const block of blocks){
     if(!allowed.includes(block.type))throw new Error('存在不支持的内容区块');
     const urls=block.type==='gallery'?(block.urls||[]):['image','video','audio','link','download','button','card'].includes(block.type)?[block.url,block.image].filter(Boolean):[];
-    if(urls.some(url=>!/^https:\/\//i.test(url)))throw new Error('媒体及跳转地址必须使用 HTTPS');
+    if(urls.some(url=>!/^https?:\/\//i.test(url)))throw new Error('媒体及跳转地址必须使用 HTTP 或 HTTPS');
+    if(urls.some(url=>url.startsWith('http:'))&&!warnIfHttpUrl(urls.find(url=>url.startsWith('http:')),'页面媒体或跳转资源'))throw new Error('已取消 HTTP 资源发布');
     if((block.text||'').length>12000)throw new Error('单个正文区块不能超过 12000 字符');
    }
    const isPublic=$('#page-public').checked;
    const value={title:$('#page-title-input').value.trim(),slug,parent_id:parent,page_type:$('#page-type').value,summary:$('#page-summary').value.trim(),external_url:$('#page-url').value.trim()||null,icon_url:$('#page-icon').value.trim()||null,cover_url:$('#page-cover').value.trim()||null,blocks,sort_order:id?(sitePages.find(p=>p.id===id)?.sort_order||100):nextPageSortOrder(parent),show_in_nav:$('#page-nav').checked,is_public:isPublic,status:isPublic?'published':'draft',updated_by:currentUser.id,updated_at:new Date().toISOString()};
-   if(value.page_type==='link'&&!/^https:\/\//i.test(value.external_url||''))throw new Error('外部链接类型必须填写 HTTPS 地址');
+   if(value.page_type==='link'&&!/^https?:\/\//i.test(value.external_url||''))throw new Error('外部链接类型必须填写 HTTP 或 HTTPS 地址');
+    if(value.page_type==='link'&&value.external_url?.startsWith('http:')&&!warnIfHttpUrl(value.external_url,'外部页面'))throw new Error('已取消 HTTP 外部页面');
    if(value.page_type!=='link')value.external_url=null;
    if(id){
     const old=sitePages.find(p=>p.id===id);
@@ -533,11 +658,11 @@ function wireSitePageManager(){
    const result=id?await db.from('site_pages').update(value).eq('id',id).select('id').single():await db.from('site_pages').insert({...value,created_by:currentUser.id}).select('id').single();
    if(result.error)throw result.error;if(!result.data)throw new Error('数据库没有返回页面保存结果');
    say(isPublic?'页面已发布并同步到网站':'页面草稿已保存');
-   form.classList.add('hidden');await loadSideData();renderPageAdminList();await render();
+   await clearPageDraft(id?'site-page:'+id:'site-page:new');form.classList.add('hidden');await loadSideData();renderPageAdminList();await render();
   }catch(error){say('保存失败：'+error.message);}
  };
  renderPageAdminList();
-}function brandAdminMarkup(){return '<form id="brand-form" class="social-editor"><label>网站名称<input id="brand-name" maxlength="80" value="'+escapeHTML(siteBrand.name||'UL’s Blog')+'"></label><label>网站简介 / 分享摘要<input id="brand-description" maxlength="240" value="'+escapeHTML(siteBrand.description||'个人综合数字门户，记录学习、文化、项目与知识资源。')+'"></label><label>Logo 图片 HTTPS 地址<input id="brand-logo-url" type="url" value="'+escapeHTML(siteBrand.logoUrl||'')+'" placeholder="留空使用默认 UL 标志"></label><label>或上传 Logo 图片<input id="brand-logo-file" type="file" accept="image/png,image/jpeg,image/webp"></label><label>启动动画放大倍率<select id="brand-splash-scale"><option value="1.5">150%</option><option value="2">200%</option><option value="2.5">250%</option><option value="3">300%</option></select></label><label>启动动画总时长<select id="brand-splash-duration"><option value="1.5">1.5 秒</option><option value="2">2 秒（停留约 1 秒 + 放大约 1 秒）</option><option value="2.5">2.5 秒</option><option value="3">3 秒</option></select></label><div class="form-actions"><button class="pill-white" type="submit">保存品牌设置</button></div><p class="form-note">Logo、网页标题、分享摘要与启动动画均通过安全的固定参数配置，不允许注入任意 CSS / JavaScript。</p></form>';}function mediaAdminMarkup(){return '<form id="media-upload-form" class="social-editor"><label>资源名称<input id="media-title" maxlength="160" required placeholder="例如：项目封面图"></label><label>资源说明（可选）<textarea id="media-caption" rows="2" maxlength="500" placeholder="简单介绍文件内容、版本或来源"></textarea></label><label>选择文件<input id="media-file" type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,audio/mpeg,audio/mp4,audio/ogg,application/pdf,application/zip,application/x-zip-compressed"></label><label class="inline-check"><input id="media-public" type="checkbox" checked> 生成公开分享链接</label><div class="form-actions"><button class="pill-white" type="submit">上传并生成链接</button></div></form><div id="media-admin-list"></div>';}
+}function brandAdminMarkup(){return '<form id="brand-form" class="social-editor"><label>网站名称<input id="brand-name" maxlength="80" value="'+escapeHTML(siteBrand.name||'UL’s Blog')+'"></label><label>网站简介 / 分享摘要<input id="brand-description" maxlength="240" value="'+escapeHTML(siteBrand.description||'个人综合数字门户，记录学习、文化、项目与知识资源。')+'"></label><label>Logo 图片 HTTP/HTTPS 地址<input id="brand-logo-url" type="url" value="'+escapeHTML(siteBrand.logoUrl||'')+'" placeholder="留空使用默认 UL 标志"></label><label>或上传 Logo 图片<input id="brand-logo-file" type="file" accept="image/png,image/jpeg,image/webp"></label><label>启动动画放大倍率<select id="brand-splash-scale"><option value="1.5">150%</option><option value="2">200%</option><option value="2.5">250%</option><option value="3">300%</option></select></label><label>启动动画总时长<select id="brand-splash-duration"><option value="1.5">1.5 秒</option><option value="2">2 秒（停留约 1 秒 + 放大约 1 秒）</option><option value="2.5">2.5 秒</option><option value="3">3 秒</option></select></label><div class="form-actions"><button class="pill-white" type="submit">保存品牌设置</button></div><p class="form-note">Logo、网页标题、分享摘要与启动动画均通过安全的固定参数配置，不允许注入任意 CSS / JavaScript。</p></form>';}function mediaAdminMarkup(){return '<form id="media-upload-form" class="social-editor"><label>资源名称<input id="media-title" maxlength="160" required placeholder="例如：项目封面图"></label><label>资源说明（可选）<textarea id="media-caption" rows="2" maxlength="500" placeholder="简单介绍文件内容、版本或来源"></textarea></label><label>选择文件<input id="media-file" type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,audio/mpeg,audio/mp4,audio/ogg,application/pdf,application/zip,application/x-zip-compressed"></label><label class="inline-check"><input id="media-public" type="checkbox" checked> 生成公开分享链接</label><div class="form-actions"><button class="pill-white" type="submit">上传并生成链接</button></div></form><div id="media-admin-list"></div>';}
 async function mediaAdminMarkup(){return '<form id="media-upload-form" class="social-editor"><label>资源名称<input id="media-title" maxlength="160" required placeholder="例如：项目封面图"></label><label>选择文件<input id="media-file" type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,audio/mpeg,audio/mp4,audio/ogg,application/pdf,application/zip,application/x-zip-compressed,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.openxmlformats-officedocument.presentationml.presentation,application/msword,application/vnd.ms-excel,application/vnd.ms-powerpoint,text/plain,text/csv"></label><label>资源说明<input id="media-caption" maxlength="300" placeholder="可选说明"></label><label class="inline-check"><input id="media-public" type="checkbox" checked> 生成公开分享短链接（任何获得链接的人都可访问）</label><div class="form-actions"><button class="pill-white" type="submit">上传并生成分享链接</button></div></form><div id="media-admin-list"></div>'; }
 async function wireMediaManager(){
  const form=$('#media-upload-form');if(!form)return;const list=$('#media-admin-list');
@@ -569,6 +694,8 @@ function wireBrandManager(){
   try{
    const next={...siteBrand,name:$('#brand-name').value.trim()||'UL’s Blog',description:$('#brand-description').value.trim(),logoUrl:$('#brand-logo-url').value.trim(),splashScale:Number($('#brand-splash-scale').value)||2,splashDuration:Number($('#brand-splash-duration').value)||2};
    const file=$('#brand-logo-file').files?.[0];
+   if(next.logoUrl&&!/^https?:\/\//i.test(next.logoUrl))throw new Error('Logo 地址必须使用 HTTP 或 HTTPS');
+   if(next.logoUrl.startsWith('http:')&&!warnIfHttpUrl(next.logoUrl,'Logo 图片'))return;
    if(file){
     if(!['image/png','image/jpeg','image/webp'].includes(file.type)||file.size>2*1024*1024)throw new Error('Logo 仅支持 PNG/JPG/WebP，最大 2 MB');
     const ext=file.type.split('/')[1].replace('jpeg','jpg'),path=currentUser.id+'/brand/logo-'+Date.now()+'.'+ext;
@@ -593,7 +720,7 @@ function wireHomepageManager(){
   const resetAward=()=>{af.reset();$('#award-id').value='';$('#award-image-preview').textContent='尚未选择证书图片';af.classList.remove('hidden');};
   $('#award-add').onclick=resetAward;
   $('#award-cancel').onclick=()=>af.classList.add('hidden');
-  const previewAward=async(url)=>{const box=$('#award-image-preview');if(!box)return;if(url&&/^https:\/\//i.test(url))box.innerHTML='<img src="'+escapeHTML(url)+'" alt="证书预览">';else box.textContent=url?'私有证书已保存（仅管理员可访问）':'尚未选择证书图片';};
+  const previewAward=async(url)=>{const box=$('#award-image-preview');if(!box)return;if(url&&/^https?:\/\//i.test(url))box.innerHTML='<img src="'+escapeHTML(url)+'" alt="证书预览">';else box.textContent=url?'私有证书已保存（仅管理员可访问）':'尚未选择证书图片';};
   document.querySelectorAll('[data-award-edit]').forEach(btn=>btn.onclick=async()=>{
    const award=adminAwards[Number(btn.dataset.awardEdit)];if(!award)return;
    $('#award-id').value=award.id;$('#award-title').value=award.title;$('#award-issuer').value=award.issuer||'';
@@ -632,7 +759,8 @@ function wireHomepageManager(){
    const id=$('#award-id').value,isPublic=$('#award-public').checked,imagePath=$('#award-image').value.trim()||null;
    const value={title:$('#award-title').value.trim(),issuer:$('#award-issuer').value.trim()||null,awarded_on:$('#award-date').value||null,image_path:imagePath,description:$('#award-description').value.trim(),is_public:isPublic};
    try{
-    if(imagePath&&!/^https:\/\//i.test(imagePath)&&!imagePath.startsWith('storage:certificates/'))throw new Error('图片请使用 HTTPS 地址或通过本地上传按钮添加。');
+    if(imagePath&&!/^https?:\/\//i.test(imagePath)&&!imagePath.startsWith('storage:certificates/'))throw new Error('图片请使用 HTTP/HTTPS 地址或通过本地上传按钮添加。');
+    if(imagePath?.startsWith('http:')&&!warnIfHttpUrl(imagePath,'证书图片'))throw new Error('已取消 HTTP 图片地址');
     if(isPublic&&imagePath?.startsWith('storage:certificates/'))throw new Error('这张图片在私有证书空间；若要公开，请重新上传图片或填写公开图片链接。');
     const result=id?await db.from('awards').update(value).eq('id',id).select('id').single():await db.from('awards').insert({...value,owner_id:currentUser.id}).select('id').single();
     if(result.error)throw result.error;
@@ -644,7 +772,7 @@ function wireHomepageManager(){
 }
 function socialAdminListMarkup(){return socialLinks.map((x,i)=>'<div class="social-admin-row"><div class="social-admin-identity">'+(x.icon_url?'<img src="'+escapeHTML(x.icon_url)+'" alt="">':'<span class="social-initial">'+escapeHTML((x.name||x.platform||'U').slice(0,1))+'</span>')+'<div><b>'+escapeHTML(x.name||x.platform)+'</b><small>'+escapeHTML(x.url||'')+'</small></div></div><span class="social-state">'+(x.is_public===false?'仅后台':'首页公开')+'</span><div class="social-row-actions"><button type="button" data-social-edit="'+i+'">编辑</button><button type="button" data-social-delete="'+i+'">删除</button></div></div>').join('')||'<p class="muted">还没有社交账号。点击“添加账号”开始配置。</p>';}
 async function saveSocialLinks(){const {error}=await db.from('site_settings').upsert({key:'social_links',value:socialLinks,updated_at:new Date().toISOString()},{onConflict:'key'});if(error)throw error;await loadSideData();say('社交账号已保存');render();}
-function wireSocialManager(){const form=$('#social-form');if(!form)return;const iconFile=$('#social-icon-file');if(iconFile)iconFile.onchange=async()=>{const file=iconFile.files?.[0];if(!file)return;if(!currentUser||!['owner','admin'].includes(currentRole)){say('只有 Owner / Admin 可以上传图标。');return;}if(file.size>2*1024*1024||!['image/png','image/jpeg','image/webp','image/avif'].includes(file.type)){say('图标须为 PNG、JPG、WebP 或 SVG，且不超过 2 MB。');iconFile.value='';return;}try{const ext=file.name.split('.').pop().toLowerCase().replace(/[^a-z0-9]/g,'')||'png';const path=currentUser.id+'/social/'+Date.now()+'.'+ext;const {error}=await db.storage.from('banners').upload(path,file,{upsert:true,contentType:file.type,cacheControl:'3600'});if(error)throw error;$('#social-icon').value=db.storage.from('banners').getPublicUrl(path).data.publicUrl;say('平台图标已上传');}catch(err){say('图标上传失败：'+err.message);}finally{iconFile.value='';}};$('#social-add').onclick=()=>{form.classList.remove('hidden');$('#social-index').value='';$('#social-platform').value='github';$('#social-name').value='';$('#social-url').value='';$('#social-icon').value='';$('#social-order').value='10';$('#social-public').checked=true;};$('#social-cancel').onclick=()=>form.classList.add('hidden');document.querySelectorAll('[data-social-edit]').forEach(b=>b.onclick=()=>{const x=socialLinks[Number(b.dataset.socialEdit)];if(!x)return;form.classList.remove('hidden');$('#social-index').value=b.dataset.socialEdit;$('#social-platform').value=x.platform||'github';$('#social-name').value=x.name||'';$('#social-url').value=x.url||'';$('#social-icon').value=x.icon_url||'';$('#social-order').value=x.sort_order??10;$('#social-public').checked=x.is_public!==false;});document.querySelectorAll('[data-social-delete]').forEach(b=>b.onclick=async()=>{const i=Number(b.dataset.socialDelete);if(!Number.isInteger(i)||!socialLinks[i])return;if(!confirm('确定删除这个社交账号吗？'))return;socialLinks.splice(i,1);try{await saveSocialLinks();}catch(e){say('保存失败：'+e.message);}});form.onsubmit=async e=>{e.preventDefault();const i=$('#social-index').value;const item={platform:$('#social-platform').value,name:$('#social-name').value.trim(),url:$('#social-url').value.trim(),icon_url:$('#social-icon').value.trim(),sort_order:Number($('#social-order').value)||0,is_public:$('#social-public').checked};try{const target=new URL(item.url);if(target.protocol!=='https:')throw new Error('社交主页链接必须使用 HTTPS 地址。');if(item.icon_url&&new URL(item.icon_url).protocol!=='https:')throw new Error('图标图片地址必须使用 HTTPS 地址。');if(i==='')socialLinks.push(item);else socialLinks[Number(i)]=item;await saveSocialLinks();}catch(err){say('保存失败：'+err.message);}};}
+function wireSocialManager(){const form=$('#social-form');if(!form)return;const iconFile=$('#social-icon-file');if(iconFile)iconFile.onchange=async()=>{const file=iconFile.files?.[0];if(!file)return;if(!currentUser||!['owner','admin'].includes(currentRole)){say('只有 Owner / Admin 可以上传图标。');return;}if(file.size>2*1024*1024||!['image/png','image/jpeg','image/webp','image/avif'].includes(file.type)){say('图标须为 PNG、JPG、WebP 或 SVG，且不超过 2 MB。');iconFile.value='';return;}try{const ext=file.name.split('.').pop().toLowerCase().replace(/[^a-z0-9]/g,'')||'png';const path=currentUser.id+'/social/'+Date.now()+'.'+ext;const {error}=await db.storage.from('banners').upload(path,file,{upsert:true,contentType:file.type,cacheControl:'3600'});if(error)throw error;$('#social-icon').value=db.storage.from('banners').getPublicUrl(path).data.publicUrl;say('平台图标已上传');}catch(err){say('图标上传失败：'+err.message);}finally{iconFile.value='';}};$('#social-add').onclick=()=>{form.classList.remove('hidden');$('#social-index').value='';$('#social-platform').value='github';$('#social-name').value='';$('#social-url').value='';$('#social-icon').value='';$('#social-order').value='10';$('#social-public').checked=true;};$('#social-cancel').onclick=()=>form.classList.add('hidden');document.querySelectorAll('[data-social-edit]').forEach(b=>b.onclick=()=>{const x=socialLinks[Number(b.dataset.socialEdit)];if(!x)return;form.classList.remove('hidden');$('#social-index').value=b.dataset.socialEdit;$('#social-platform').value=x.platform||'github';$('#social-name').value=x.name||'';$('#social-url').value=x.url||'';$('#social-icon').value=x.icon_url||'';$('#social-order').value=x.sort_order??10;$('#social-public').checked=x.is_public!==false;});document.querySelectorAll('[data-social-delete]').forEach(b=>b.onclick=async()=>{const i=Number(b.dataset.socialDelete);if(!Number.isInteger(i)||!socialLinks[i])return;if(!confirm('确定删除这个社交账号吗？'))return;socialLinks.splice(i,1);try{await saveSocialLinks();}catch(e){say('保存失败：'+e.message);}});form.onsubmit=async e=>{e.preventDefault();const i=$('#social-index').value;const item={platform:$('#social-platform').value,name:$('#social-name').value.trim(),url:$('#social-url').value.trim(),icon_url:$('#social-icon').value.trim(),sort_order:Number($('#social-order').value)||0,is_public:$('#social-public').checked};try{const target=new URL(item.url);if(!['https:','http:'].includes(target.protocol))throw new Error('社交主页链接必须使用 HTTP 或 HTTPS 地址。');if(target.protocol==='http:'&&!warnIfHttpUrl(item.url,'社交主页链接'))return;if(item.icon_url&&!['https:','http:'].includes(new URL(item.icon_url).protocol))throw new Error('图标图片地址必须使用 HTTP 或 HTTPS 地址。');if(i==='')socialLinks.push(item);else socialLinks[Number(i)]=item;await saveSocialLinks();}catch(err){say('保存失败：'+err.message);}};}
 function wireButtons(){document.querySelectorAll('[data-view]').forEach(a=>a.onclick=e=>{e.preventDefault();setView(a.dataset.view)});document.querySelectorAll('[data-open-post]').forEach(a=>a.onclick=e=>{e.preventDefault();e.stopPropagation();setView('post-'+a.dataset.openPost);});document.querySelectorAll('[data-post-card]').forEach(card=>card.onclick=e=>{if(e.target.closest('a,button,input,textarea'))return;setView('post-'+card.dataset.postCard);});document.querySelectorAll('[data-share]').forEach(b=>b.onclick=async e=>{e.stopPropagation();const post=posts.find(x=>x.id===b.dataset.share);await shareLink(post?.title||'UL’s Blog',shareEndpoint('post',{id:b.dataset.share}));});document.querySelectorAll('[data-share-url]').forEach(b=>b.onclick=()=>shareLink(b.dataset.shareTitle||siteBrand.name,b.dataset.shareUrl));$('#home-login')?.addEventListener('click',()=>open('#auth-dialog'));$('#oa-login')?.addEventListener('click',()=>open('#auth-dialog'));$('#oa-compose')?.addEventListener('click',()=>open('#compose-dialog'));$('#oa-security')?.addEventListener('click',()=>open('#settings-dialog'));$('#oa-invite')?.addEventListener('click',()=>open('#invite-dialog'));if($('#share-site'))$('#share-site').onclick=()=>shareLink(siteBrand.name,CONFIG.siteUrl+'#home');wireHomepageManager();wireSitePageManager();wireBrandManager();wireMediaManager();wirePostManager();const preview=$('#home-photo-preview');if(preview)preview.innerHTML=homePhotoUrl?'<img src="'+escapeHTML(homePhotoUrl)+'" alt="当前首页照片">':'<span>尚未上传首页照片</span>';const photoInput=$('#home-photo-upload');if(photoInput)photoInput.onchange=async()=>{const file=photoInput.files?.[0];if(!file)return;if(!currentUser||!['owner','admin'].includes(currentRole)){say('只有 Owner / Admin 可以管理首页照片。');return;}if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>5*1024*1024){say('请选择 JPG、PNG 或 WebP 图片，且不超过 5 MB。');photoInput.value='';return;}try{const ext=file.type==='image/jpeg'?'jpg':file.type.split('/')[1];const path=currentUser.id+'/homepage/family-'+Date.now()+'.'+ext;const {error:uploadError}=await db.storage.from('banners').upload(path,file,{upsert:true,contentType:file.type,cacheControl:'3600'});if(uploadError)throw uploadError;const {data:urlData}=db.storage.from('banners').getPublicUrl(path);const {error:saveError}=await db.from('site_settings').upsert({key:'home_photo_url',value:urlData.publicUrl,updated_at:new Date().toISOString()},{onConflict:'key'});if(saveError)throw saveError;homePhotoUrl=urlData.publicUrl;say('首页照片已更新并公开展示');await render();}catch(err){say('照片上传失败：'+err.message);}finally{photoInput.value='';}};wireSocialManager();}
 async function loadSideData(){
  if(!db)return;
@@ -662,13 +790,13 @@ async function loadSideData(){
  if(typeof photo?.value==='string')homePhotoUrl=photo.value;
  if(Array.isArray(social?.value))socialLinks=social.value;
  const footer=$('#footer-socials');
- if(footer)footer.innerHTML=socialLinks.filter(x=>x.is_public&&/^https:\/\//i.test(x.url||'')).sort((a,b)=>(a.sort_order||0)-(b.sort_order||0)).map(x=>'<a href="'+escapeHTML(x.url)+'" target="_blank" rel="noopener noreferrer">'+escapeHTML(x.name||x.platform)+'</a>').join(' · ');
+ if(footer)footer.innerHTML=socialLinks.filter(x=>x.is_public&&/^https?:\/\//i.test(x.url||'')).sort((a,b)=>(a.sort_order||0)-(b.sort_order||0)).map(x=>'<a href="'+escapeHTML(x.url)+'" target="_blank" rel="noopener noreferrer">'+escapeHTML(x.name||x.platform)+'</a>').join(' · ');
  if(Array.isArray(allPages)){
   sitePages=allPages.filter(p=>p.status!=='archived'&&!p.deleted_at);
   const select=$('#post-section');
   if(select){const keep=select.value,base=[['thoughts','思想'],['education','教育'],['culture','文化'],['affairs','综合事务'],['downloads','下载中心'],['library','图书馆']],dynamic=sitePages.filter(p=>p.is_public&&p.status==='published').map(p=>[p.slug,(p.parent_id?'　└ ':'')+p.title]),merged=new Map([...base,...dynamic]);select.innerHTML=[...merged.entries()].map(([v,l])=>'<option value="'+escapeHTML(v)+'">'+escapeHTML(l)+'</option>').join('');if(merged.has(keep))select.value=keep;}
   const nav=$('.primary-nav');
-  if(nav){nav.querySelectorAll('[data-dynamic-page]').forEach(n=>n.remove());sitePages.filter(p=>p.show_in_nav&&p.is_public&&!p.parent_id&&p.status==='published').forEach(p=>{const link=document.createElement('a');link.href='#'+p.slug;link.dataset.view=p.slug;link.dataset.dynamicPage='1';link.className='nav-link';link.title=p.title;link.setAttribute('aria-label',p.title);const glyph=p.icon_url&&/^https:\/\//i.test(p.icon_url)?'<img src="'+escapeHTML(p.icon_url)+'" alt="">':'<span class="dynamic-nav-glyph">'+escapeHTML((p.title||'•').slice(0,1))+'</span>';link.innerHTML='<span class="nav-icon">'+glyph+'</span><span class="nav-label">'+escapeHTML(p.title)+'</span>';nav.appendChild(link);});}
+  if(nav){nav.querySelectorAll('[data-dynamic-page]').forEach(n=>n.remove());sitePages.filter(p=>p.show_in_nav&&p.is_public&&!p.parent_id&&p.status==='published').forEach(p=>{const link=document.createElement('a');link.href='#'+p.slug;link.dataset.view=p.slug;link.dataset.dynamicPage='1';link.className='nav-link';link.title=p.title;link.setAttribute('aria-label',p.title);const glyph=p.icon_url&&/^https?:\/\//i.test(p.icon_url)?'<img src="'+escapeHTML(p.icon_url)+'" alt="">':'<span class="dynamic-nav-glyph">'+escapeHTML((p.title||'•').slice(0,1))+'</span>';link.innerHTML='<span class="nav-icon">'+glyph+'</span><span class="nav-label">'+escapeHTML(p.title)+'</span>';nav.appendChild(link);});}
  }
  if(brand?.value&&typeof brand.value==='object'){
   siteBrand={...siteBrand,...brand.value};document.title=siteBrand.name||'UL’s Blog';
@@ -852,7 +980,7 @@ function init(){
  const splash=$('#splash');splash?.addEventListener('animationend',()=>$('#app')?.classList.remove('is-hidden'),{once:true});startSplashAnimation();render();
  setTimeout(()=>$('#app')?.classList.remove('is-hidden'),2600);
  document.querySelectorAll('[data-auth-tab]').forEach(b=>b.onclick=()=>setAuthTab(b.dataset.authTab));
- $('#auth-open').onclick=()=>currentUser?open('#settings-dialog'):open('#auth-dialog');$('#admin-open').onclick=()=>setView('oa');
+ $('#auth-open').onclick=()=>currentUser?open('#settings-dialog'):open('#auth-dialog');$('#admin-open').onclick=()=>{location.href='./admin/index.html#oa';};
  $('#auth-form').onsubmit=authSubmit;$('#compose-open').onclick=()=>currentUser?open('#compose-dialog'):open('#auth-dialog');
  $('#compose-form').onsubmit=composeSubmit;wireRichEditor('compose');$('#invite-form').onsubmit=inviteSubmit;$('#reset-complete-form').onsubmit=recoverySubmit;
  $('#rail-account').onclick=()=>currentUser?open('#settings-dialog'):open('#auth-dialog');initSearch();securityHandlers();
